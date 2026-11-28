@@ -1,0 +1,144 @@
+(function(){
+'use strict';
+var KEY='hr.vault.v1',app=document.getElementById('app');
+var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null};
+var enc=new TextEncoder(),dec=new TextDecoder();
+function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
+function ub64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+async function dk(pass,salt){var m=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:250000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(obj,pass){var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ var k=await dk(pass,salt),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,enc.encode(JSON.stringify(obj)));
+ return JSON.stringify({v:1,s:b64(salt),i:b64(iv),c:b64(ct)})}
+async function open(txt,pass){var o=JSON.parse(txt),k=await dk(pass,ub64(o.s));
+ var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.i)},k,ub64(o.c));return JSON.parse(dec.decode(pt))}
+var MEM=null;function lget(){try{return localStorage.getItem(KEY)}catch(x){return MEM}}
+async function save(){var t=await seal(S.data,S.pass);try{localStorage.setItem(KEY,t)}catch(x){MEM=t;S.nostore=true}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fmt(n){return n==null||n===''?'-':Number(n).toLocaleString('en-US')}
+/* dates */
+function today(){var d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())}
+function iso(ms){return ms==null?'':new Date(ms).toISOString().slice(0,10)}
+function dmy(ms){if(ms==null)return '-';var s=iso(ms).split('-');return s[2]+'/'+s[1]+'/'+s[0]}
+function ser(v){if(v==null||v==='')return null;if(typeof v==='number')return Math.round((v-25569)*86400000);
+ var t=Date.parse(v);return isNaN(t)?null:t}
+/* permits: end = start + days; alert from 7 days before */
+function permit(start,days){if(start==null)return{st:'none',left:null,end:null};
+ var end=start+(days||80)*86400000,left=Math.round((end-today())/86400000);
+ return{end:end,left:left,st:left<0?'expired':left<=7?'soon':'ok'}}
+function pBadge(p){if(p.st==='none')return'<span class="badge amb">بدون تصريح</span>';
+ if(p.st==='expired')return'<span class="badge red">منتهي</span>';
+ if(p.st==='soon')return'<span class="badge red">متبقي '+p.left+' يوم</span>';
+ return'<span class="badge">متبقي '+p.left+' يوم</span>'}
+/* import from workbook */
+function norm(s){return String(s==null?'':s).replace(/\s+/g,' ').trim()}
+function rowsOf(wb,name){var ws=wb.Sheets[name];if(!ws)return[];var rg=XLSX.utils.decode_range(ws['!ref']||'A1');rg.s.r=0;rg.s.c=0;return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true,range:rg})}
+function findCol(h,txt,from){for(var i=from||0;i<h.length;i++)if(h[i]!=null&&norm(h[i]).indexOf(txt)===0)return i;return -1}
+function importBook(buf){
+ var wb=XLSX.read(buf,{type:'array',sheets:['لوحة التحكم','الملخص','المصفوفة','الرواتب','السيارات']});
+ var ctl=rowsOf(wb,'لوحة التحكم'),hr=-1,c0=-1;
+ for(var i=0;i<12&&i<ctl.length;i++){var a=findCol(ctl[i],'الكود',9);if(a>=0&&findCol(ctl[i],'الاسم',9)>=0){hr=i;c0=a;break}}
+ if(hr<0)throw new Error('ورقة لوحة التحكم مش بالشكل المتوقع');
+ var h=ctl[hr],C={code:c0,name:findCol(h,'الاسم',c0),dept:findCol(h,'القسم',c0),job:findCol(h,'الوظيفة',c0),hire:findCol(h,'تاريخ التعيين',c0),
+  nid:findCol(h,'الرقم القومي',c0),phone:findCol(h,'رقم التليفون',c0),pst:findCol(h,'تاريخ تجديد التص',c0),pdays:findCol(h,'مدة التصريح',c0),base:findCol(h,'الراتب الأساسي',c0)};
+ var emps=[],by={};
+ for(var r=hr+1;r<ctl.length;r++){var x=ctl[r],nm=norm(x[C.name]);if(!nm)break;
+  var e={code:norm(x[C.code]),name:nm,dept:norm(x[C.dept]),job:norm(x[C.job]),hire:ser(x[C.hire]),nid:norm(x[C.nid]),phone:norm(x[C.phone]),
+   pst:ser(x[C.pst]),pdays:Number(x[C.pdays])||80,base:Number(x[C.base])||null,sum:null,days:null,pay:null};
+  emps.push(e);by[nm]=e}
+ var sm=rowsOf(wb,'الملخص'),sh=sm[0]||[],K={name:2,pres:findCol(sh,'أيام حضور'),fri:findCol(sh,'جمعة'),rest:findCol(sh,'راحة'),ann:findCol(sh,'إجازة اعتيادي'),
+  abs:findCol(sh,'غياب بدون'),exc:findCol(sh,'غياب بإذن'),ded:findCol(sh,'إجمالي أيام الخص'),bal:findCol(sh,'الرصيد المتبقي')};
+ for(i=1;i<sm.length;i++){var s=sm[i],n=norm(s[2]);if(by[n])by[n].sum={pres:s[K.pres],fri:s[K.fri],rest:s[K.rest],ann:s[K.ann],exc:s[K.exc],abs:s[K.abs],ded:s[K.ded],bal:s[K.bal]}}
+ var mx=rowsOf(wb,'المصفوفة'),mh=mx[0]||[],dates=[];
+ for(i=3;i<mh.length;i++)dates.push(norm(mh[i]).split(' ')[0]);
+ for(i=1;i<mx.length;i++){var m=mx[i],n2=norm(m[2]);if(by[n2])by[n2].days=m.slice(3,3+dates.length).map(function(v){return norm(v)})}
+ var py=rowsOf(wb,'الرواتب'),ph=py[0]||[],P={name:1,mon:findCol(ph,'الشهر'),base:findCol(ph,'الراتب الأساسي'),abs:findCol(ph,'خصم الغياب'),adv:findCol(ph,'سلفة شهرية'),ins:findCol(ph,'التأمينات'),net:findCol(ph,'الصافي')};
+ for(i=1;i<py.length;i++){var q=py[i],n3=norm(q[1]);if(by[n3])by[n3].pay={mon:norm(q[P.mon]),base:q[P.base],abs:q[P.abs],adv:q[P.adv],ins:q[P.ins],net:q[P.net]}}
+ var cr=rowsOf(wb,'السيارات'),ch=cr[0]||[],Q={plate:findCol(ch,'رقم السيارة'),type:findCol(ch,'النوع'),color:findCol(ch,'اللون'),use:findCol(ch,'الاستخدام'),gate:findCol(ch,'رقم البوابة'),pst:findCol(ch,'تاريخ تجديد'),pdays:findCol(ch,'مدة التصريح')},cars=[];
+ for(i=1;i<cr.length;i++){var cx=cr[i];if(!norm(cx[Q.plate]))continue;cars.push({plate:norm(cx[Q.plate]),type:norm(cx[Q.type]),color:norm(cx[Q.color]),use:norm(cx[Q.use]),gate:norm(cx[Q.gate]),pst:ser(cx[Q.pst]),pdays:Number(cx[Q.pdays])||80})}
+ return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars}}
+/* demo data (invented) */
+function demo(){
+ var N=['أحمد سامي','محمود حسن','سارة علي','خالد يوسف','منى إبراهيم','ياسر فاروق','هدى مصطفى','عمر طارق','نادية كمال','كريم رضا','إيمان سعيد','طه عادل'],
+ D=['الإداري','الغلايات','الكي','الغسيل'],J=['مشرف','فني','عامل','محاسب'],t=today(),dates=[],emps=[],i,d;
+ for(d=0;d<30;d++){var dt=new Date(t-(29-d)*86400000);dates.push(('0'+dt.getUTCDate()).slice(-2)+'/'+('0'+(dt.getUTCMonth()+1)).slice(-2))}
+ for(i=0;i<N.length;i++){var days=dates.map(function(_,k){return k%7===5?'راحة':(i*7+k*3)%23===0?'غياب':(i+k)%19===0?'اعتيادي':'حضور'});
+  var ab=days.filter(function(x){return x==='غياب'}).length,bs=6000+i*400;
+  emps.push({code:String(1000+i),name:N[i],dept:D[i%4],job:J[i%4],hire:t-(300+i*90)*86400000,nid:'',phone:'',pst:t-(i===2?78:i===5?85:i*5)*86400000,pdays:80,base:bs,
+   sum:{pres:days.filter(function(x){return x==='حضور'}).length,rest:days.filter(function(x){return x==='راحة'}).length,ann:days.filter(function(x){return x==='اعتيادي'}).length,abs:ab,ded:ab,bal:21},days:days,
+   pay:{mon:'demo',base:bs,abs:Math.round(bs/30*ab),adv:i%3?0:500,ins:300,net:bs-Math.round(bs/30*ab)-(i%3?0:500)-300}})}
+ var cars=[];for(i=0;i<4;i++)cars.push({plate:'ت ج '+(1200+i*111),type:['سيارة','ميكروباص','ملاكي','نقل'][i],color:['أبيض','فضي','أسود','رمادي'][i],use:N[i],gate:String(i%2+1),pst:t-(i===1?79:i*10)*86400000,pdays:80});
+ return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars,demo:true}}
+/* views */
+function shell(title,body,back){return'<header class="top">'+(back?'<button data-a="back">‹ رجوع</button>':'')+'<h1>'+esc(title)+'</h1><button data-a="lock">قفل</button></header><main>'+body+'</main>'+tabs()}
+function tabs(){var T=[['home','⌂','الرئيسية'],['emps','☰','الموظفين'],['cars','▣','السيارات'],['att','✓','الحضور'],['more','⋯','المزيد']];
+ return'<nav class="tabs">'+T.map(function(t){return'<button data-tab="'+t[0]+'" class="'+(S.tab===t[0]&&!S.emp?'on':'')+'"><i>'+t[1]+'</i>'+t[2]+'</button>'}).join('')+'</nav>'}
+function alerts(){var a={e:[],c:[]};S.data.emps.forEach(function(e){var p=permit(e.pst,e.pdays);if(p.st==='soon'||p.st==='expired')a.e.push([e,p])});
+ S.data.cars.forEach(function(c){var p=permit(c.pst,c.pdays);if(p.st==='soon'||p.st==='expired')a.c.push([c,p])});return a}
+function vHome(){var d=S.data,a=alerts(),ded=d.emps.reduce(function(s,e){return s+(e.sum&&e.sum.ded||0)},0),
+ h='<div class="tiles"><div class="tile"><b>'+d.emps.length+'</b><span>موظف</span></div><div class="tile"><b>'+ded+'</b><span>أيام خصم الفترة</span></div>'+
+ '<div class="tile'+(a.e.length?' alert':'')+'"><b>'+a.e.length+'</b><span>تصاريح موظفين قاربت تنتهي</span></div><div class="tile'+(a.c.length?' alert':'')+'"><b>'+a.c.length+'</b><span>تصاريح عربيات قاربت تنتهي</span></div></div>';
+ h+='<div class="card"><h2>تنبيهات التصاريح</h2>';
+ if(!a.e.length&&!a.c.length)h+='<div class="empty">مفيش تصاريح قربت تنتهي</div>';
+ a.e.forEach(function(x){h+='<div class="row" data-emp="'+d.emps.indexOf(x[0])+'"><div class="g"><div class="n">'+esc(x[0].name)+'</div><div class="s">ينتهي '+dmy(x[1].end)+'</div></div>'+pBadge(x[1])+'</div>'});
+ a.c.forEach(function(x){h+='<div class="row"><div class="g"><div class="n">'+esc(x[0].plate)+'</div><div class="s">عربية - ينتهي '+dmy(x[1].end)+'</div></div>'+pBadge(x[1])+'</div>'});
+ h+='</div>';if(d.demo)h+='<p class="note">بيانات تجريبية وهمية. من «المزيد» تقدر تستورد ملفك.</p>';
+ return shell('شؤون العاملين',h)}
+function vEmps(){var q=S.q,d=S.data,h='<input type="search" id="q" placeholder="بحث بالاسم أو الكود" value="'+esc(q)+'"><div class="card" id="list">';
+ h+=listEmps()+'</div>';return shell('الموظفين',h)}
+function listEmps(){var q=S.q.trim(),o='';S.data.emps.forEach(function(e,i){if(q&&(e.name+e.code).indexOf(q)<0)return;var p=permit(e.pst,e.pdays);
+ o+='<div class="row" data-emp="'+i+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">'+esc(e.job)+(e.dept?' - '+esc(e.dept):'')+'</div></div>'+pBadge(p)+'</div>'});
+ return o||'<div class="empty">لا توجد نتائج</div>'}
+function kv(k,v){return'<div class="kv"><span>'+k+'</span><b>'+esc(v==null||v===''?'-':v)+'</b></div>'}
+function vEmp(){var e=S.data.emps[S.emp],p=permit(e.pst,e.pdays),s=e.sum||{},h='<div class="card"><h2>بيانات الموظف</h2>'+kv('الكود',e.code)+kv('الوظيفة',e.job)+kv('القسم',e.dept)+kv('تاريخ التعيين',dmy(e.hire))+kv('التليفون',e.phone)+'</div>';
+ h+='<div class="card"><h2>التصريح</h2>'+kv('تاريخ الاستلام',dmy(e.pst))+kv('المدة (يوم)',e.pdays)+kv('تاريخ الانتهاء',dmy(p.end))+'<div class="kv"><span>الحالة</span>'+pBadge(p)+'</div></div>';
+ h+='<div class="card"><h2>ملخص الفترة</h2>'+kv('أيام الحضور',s.pres)+kv('إجازة اعتيادي',s.ann)+kv('غياب بدون إذن',s.abs)+kv('أيام الخصم',s.ded)+kv('رصيد الإجازات',s.bal)+'</div>';
+ if(e.days){h+='<div class="card"><h2>أيام الفترة</h2><div class="strip">'+e.days.map(function(v,i){var c=v.indexOf('غياب')===0?'x':(v.indexOf('حضور')===0?'':(v.indexOf('راحة')===0||v.indexOf('جمعة')===0?'r':'l'));
+  return'<div class="d '+c+'" title="'+esc(v)+'">'+esc((S.data.dates[i]||'').split('/')[0])+'</div>'}).join('')+'</div></div>'}
+ var MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+ if(e.pay){var y=e.pay,mm=/^(\d{4})-(\d{2})/.exec(y.mon||''),ml=mm?MN[+mm[2]-1]+' '+mm[1]:esc(y.mon);
+  h+='<div class="card"><h2>المرتب - '+ml+'</h2><div class="note" style="margin:8px 14px">مرجع فقط، مش مرتب الشهر الحالي</div>'+kv('الأساسي',fmt(y.base))+kv('خصم الغياب',fmt(y.abs))+kv('سلفة',fmt(y.adv))+kv('تأمينات',fmt(y.ins))+kv('الصافي',fmt(y.net))+'</div>'}
+ else h+='<div class="card"><h2>المرتب</h2><div class="kv"><span>مرتب الشهر السابق</span><b>غير متاح</b></div></div>';
+ return shell(e.name,'<button class="back" data-a="back">‹ رجوع للقائمة</button>'+h,true)}
+function vCars(){var h='<div class="card"><h2>تصاريح العربيات</h2>';S.data.cars.forEach(function(c){var p=permit(c.pst,c.pdays);
+ h+='<div class="row"><div class="g"><div class="n">'+esc(c.plate)+'</div><div class="s">'+esc(c.type)+' '+esc(c.color)+' - '+esc(c.use)+'<br>ينتهي '+dmy(p.end)+'</div></div>'+pBadge(p)+'</div>'});
+ return shell('السيارات',h+'</div>')}
+function vAtt(){var h='<div class="card"><h2>ملخص الحضور والخصم</h2>';S.data.emps.forEach(function(e,i){var s=e.sum||{};
+ h+='<div class="row" data-emp="'+i+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">حضور '+fmt(s.pres)+' - اعتيادي '+fmt(s.ann)+' - غياب '+fmt(s.abs)+'</div></div>'+(s.ded?'<span class="badge red">خصم '+s.ded+'</span>':'<span class="badge">0</span>')+'</div>'});
+ return shell('الحضور',h+'</div>')}
+function vMore(){return shell('المزيد','<div class="card"><h2>الملفات</h2><div style="padding:8px 14px"><button class="btn" data-a="import">استيراد من ملف Excel</button><button class="btn sec" data-a="export">نسخة احتياطية مشفرة</button><button class="btn sec" data-a="restore">استرجاع نسخة احتياطية</button><input type="file" id="f" hidden></div></div>'+
+ '<div class="card"><h2>الأمان</h2><div style="padding:8px 14px"><p class="note">'+(S.nostore?'تنبيه: المتصفح مش بيسمح بالحفظ هنا، والبيانات هتتمسح لما تقفل الصفحة. خد نسخة احتياطية مشفرة.':'')+'</p><p class="note">البيانات متشفرة على الموبايل ده بس، ومبتتبعتش لأي مكان. لو نسيت الباسورد مفيش طريقة لاسترجاعها.</p><button class="btn sec" data-a="demo">تحميل بيانات تجريبية</button><button class="btn dng" data-a="wipe">مسح كل البيانات من الموبايل</button></div></div><div id="msg" class="note"></div>')}
+function vLogin(){if(!(window.crypto&&crypto.subtle))return'<div class="login"><h1>شؤون العاملين</h1><p class="note">المتصفح ده مش بيدعم التشفير في الوضع ده. افتح الملف من تطبيق الملفات بمتصفح Chrome، أو من الرابط على الإنترنت.</p></div>';var has=!!lget();
+ return'<div class="login"><h1>شؤون العاملين</h1><p class="note">'+(has?'اكتب الباسورد لفتح البيانات':'أول مرة: اختار باسورد للتطبيق. هتحتاجه كل مرة، ومش هينفع نسترجعه.')+'</p><input type="password" id="pw" placeholder="الباسورد" autocomplete="'+(has?'current-password':'new-password')+'">'+
+ (has?'':'<input type="password" id="pw2" placeholder="أعد كتابة الباسورد">')+'<div class="err" id="err"></div><button class="btn" data-a="login">'+(has?'فتح':'إنشاء')+'</button></div>'}
+function render(){var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,emps:vEmps,cars:vCars,att:vAtt,more:vMore}[S.tab]();app.innerHTML=h;touch()}
+function msg(t){var m=document.getElementById('msg');if(m)m.textContent=t}
+function lock(){S.data=null;S.pass=null;S.emp=null;S.tab='home';S.q='';render()}
+function touch(){clearTimeout(S.timer);if(S.data)S.timer=setTimeout(lock,120000)}
+function dl(name,txt){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/octet-stream'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
+function pick(mode){var f=document.getElementById('f');f.value='';f.accept=mode==='import'?'.xlsx':'*/*';f.onchange=async function(){var fl=f.files[0];if(!fl)return;
+ try{msg('جاري القراءة...');if(mode==='import'){S.data=importBook(await fl.arrayBuffer())}else{S.data=await open(await fl.text(),S.pass)}
+  await save();S.tab='home';render()}catch(x){msg('تعذر: '+x.message)}};f.click()}
+app.addEventListener('input',function(e){if(e.target.id==='q'){S.q=e.target.value;document.getElementById('list').innerHTML=listEmps()}touch()});
+app.addEventListener('click',async function(e){touch();var t=e.target.closest('[data-tab],[data-emp],[data-a]');if(!t)return;
+ if(t.dataset.tab){S.tab=t.dataset.tab;S.emp=null;return render()}
+ if(t.dataset.emp!=null){S.emp=+t.dataset.emp;return render()}
+ var a=t.dataset.a;
+ if(a==='back'){S.emp=null;return render()}
+ if(a==='lock')return lock();
+ if(a==='login'){var pw=document.getElementById('pw').value,er=document.getElementById('err'),has=lget();
+  if(pw.length<6){er.textContent='الباسورد لازم 6 حروف على الأقل';return}
+  try{if(has){S.data=await open(has,pw)}else{if(pw!==document.getElementById('pw2').value){er.textContent='الباسوردين مش متطابقين';return}S.data={v:1,at:Date.now(),dates:[],emps:[],cars:[]};S.pass=pw;await save()}
+   S.pass=pw;S.tab=S.data.emps.length?'home':'more';render()}catch(x){er.textContent='الباسورد غلط'}return}
+ if(a==='import')return pick('import');
+ if(a==='restore')return pick('restore');
+ if(a==='export'){dl('hr-backup-'+iso(today())+'.hrbak',await seal(S.data,S.pass));return msg('تم حفظ نسخة مشفرة. احفظها في مكان آمن.')}
+ if(a==='demo'){S.data=demo();await save();S.tab='home';return render()}
+ if(a==='wipe'){if(t.dataset.sure){try{localStorage.removeItem(KEY)}catch(x){}MEM=null;return lock()}t.dataset.sure=1;t.textContent='اضغط تاني للتأكيد: هيتمسح كل شيء';}
+});
+['touchstart','keydown'].forEach(function(n){document.addEventListener(n,touch,{passive:true})});
+var hid=0;document.addEventListener('visibilitychange',function(){if(document.hidden)hid=Date.now();else if(S.data&&hid&&Date.now()-hid>60000)lock()});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js');
+window.__hr={importBook:importBook,permit:permit};
+render();
+})();
