@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='29 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='30 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -385,7 +385,9 @@ function vEmp(){var e=S.data.emps[S.emp],p=permit(e.pst,e.pdays),s=e.sum||{},h=(
  var seg={},cur='B';h.split(/(<!--[PHFDZ]-->)/).forEach(function(x){var m=x.match(/^<!--([PHFDZ])-->$/);if(m){cur=m[1];seg[cur]=seg[cur]||'';return}seg[cur]=(seg[cur]||'')+x});
  var sec=function(t){return'<h3 class="sec">'+t+'</h3>'};
  h=sec('الموظف')+(seg.B||'')+(seg.D||'')+sec('التصريح والسيارة')+(seg.P||'')+drv+sec('الموارد البشرية (حضور وإجازات)')+(seg.H||'')+sec('المالية (مرتب وسلف وجزاءات وتأمينات)')+(seg.F||'')+(seg.Z||'');
- return shell(e.name,'<button class="back" data-a="back">‹ رجوع للقائمة</button>'+av+h,true,'<button class="btn" data-a="eexp">تصدير PDF</button>')}
+ var MP=[[/^(بيانات الموظف)/,'info'],[/^(ملخص الفترة|أيام الفترة)/,'att,abs,lv,rest'],[/^(الجزاءات)/,'pen'],[/^(السلف)/,'adv'],[/^(المرتب|تفاصيل المرتب)/,'sal'],[/^(التصريح)/,'perm']],SP=[[/^الموظف/,'info'],[/^التصريح والسيارة/,'perm'],[/^الموارد البشرية/,'att,abs,lv,rest,pen'],[/^المالية/,'adv,sal']],pb=function(k){return' <button class="badge" style="float:left" data-a="pexp" data-s="'+k+'">PDF</button>'};
+ h=h.replace(/<h2>([^<]*)<\/h2>/g,function(m,t){for(var i=0;i<MP.length;i++)if(MP[i][0].test(t))return'<h2>'+t+pb(MP[i][1])+'</h2>';return m}).replace(/<h3 class="sec">([^<]*)<\/h3>/g,function(m,t){for(var i=0;i<SP.length;i++)if(SP[i][0].test(t))return'<h3 class="sec">'+t+pb(SP[i][1])+'</h3>';return m});
+ return shell(e.name,'<button class="back" data-a="back">‹ رجوع للقائمة</button>'+av+h,true,'<button class="btn" data-a="eall">تصدير PDF للملف كله</button><button class="btn sec" data-a="eexp">تصدير PDF (اختيار الأجزاء والفترة)</button>')}
 function isDrv(e){return /سواق|سائق|driver/i.test(e.job||'')}
 function evh(e){return e.xveh||e.veh||''}
 function carOf(pl){return pl?(S.data.cars||[]).filter(function(c){return c.plate===pl})[0]:null}
@@ -465,7 +467,7 @@ function rpHtml(){var R=S.rp,d=S.data,f=R.from?Date.parse(R.from+'T00:00:00Z'):n
  else{var L=d.emps.filter(function(e){return e.inactive&&e.reason&&inR(e.inactiveAt)&&(R.t==='allv'||(R.t==='res')===(e.reason==='res'))}).sort(function(a,b){return a.inactiveAt-b.inactiveAt});
   H='<h1>'+(R.t==='res'?'تقرير الاستقالات':R.t==='term'?'تقرير الاستغناءات':'تقرير الاستقالات والاستغناءات')+'</h1><p>'+per+' - العدد: '+L.length+'</p>'+tb(L.map(function(e,i){return[i+1,e.name,e.code,e.dept,e.job,dmy(e.inactiveAt),e.reason==='res'?'استقالة':'استغناء']}),['م','الاسم','الكود','القسم','الوظيفة','التاريخ','النوع'])}
  return H+'<p class="small">طُبع في '+dmy(today())+'</p>'}
-function expSheet(){var e=S.data.emps[S.emp],R={t:'emp',emp:S.emp,from:'',to:'',sec:Object.assign({},SDEF)},ov=document.createElement('div');ov.id='xsh';ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;direction:rtl';var I='style="width:100%;font:inherit;padding:8px;margin:4px 0 8px;box-sizing:border-box"';
+function expSheet(){var e=S.data.emps[S.emp],R={t:'emp',emp:S.emp,from:'',to:'',sec:{info:1,att:1,abs:1,lv:1,rest:1,pen:1,adv:1,perm:1,sal:1}},ov=document.createElement('div');ov.id='xsh';ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;direction:rtl';var I='style="width:100%;font:inherit;padding:8px;margin:4px 0 8px;box-sizing:border-box"';
  ov.innerHTML='<div style="background:#fff;width:100%;border-radius:16px 16px 0 0;max-height:92vh;overflow:auto;padding:14px 14px 0"><b>تصدير PDF - '+esc(e.name)+'</b><br><label>من تاريخ (اختياري)</label><input type="date" id="xf" '+I+'><label>إلى تاريخ (اختياري)</label><input type="date" id="xt" '+I+'>'+secBoxes(R)+'<div style="position:sticky;bottom:0;background:#fff;padding:10px 0;display:flex;gap:8px"><button class="btn" id="xgo">عرض التقرير / PDF</button><button class="btn sec" id="xcl">إلغاء</button></div></div>';document.body.appendChild(ov);
  ov.querySelector('#xcl').onclick=function(){ov.remove()};ov.querySelector('#xgo').onclick=function(){readSec(ov,R);R.from=ov.querySelector('#xf').value;R.to=ov.querySelector('#xt').value;S.rp=R;repShow()}}
 function repShow(){var H=rpHtml();if(!H)return alert('اختار الموظف أو السيارة أو القسم الأول، وعلّم جزء واحد على الأقل');var ov=document.createElement('div');ov.id='rep';ov.style.cssText='position:fixed;inset:0;background:#fff;z-index:30;overflow:auto;padding:14px;direction:rtl';ov.innerHTML='<div class="rbody">'+H+'</div><div class="noprint" style="position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0;background:#fff"><button class="btn" id="rpp">طباعة / حفظ PDF</button><button class="btn sec" id="rpx">إغلاق</button></div>';document.body.appendChild(ov);ov.querySelector('#rpx').onclick=function(){ov.remove()};ov.querySelector('#rpp').onclick=function(){window.print()}}
@@ -581,6 +583,8 @@ app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.targ
  if(a==='rep'){S.tab='rep';return render()}
  if(a==='rgo'){readSec(app,S.rp);return repShow()}
  if(a==='eexp'){return expSheet()}
+ if(a==='eall'){var al0={};SECS.forEach(function(x){al0[x[0]]=1});S.rp={t:'emp',emp:S.emp,from:'',to:'',sec:al0};return repShow()}
+ if(a==='pexp'){var ps={};t.dataset.s.split(',').forEach(function(k){ps[k]=1});S.rp={t:'emp',emp:S.emp,from:'',to:'',sec:ps};return repShow()}
  if(a==='xexp'){S.rp={t:'ext',xi:S.xi,from:'',to:''};return repShow()}
  if(a==='cexp'){S.rp={t:'car',car:t.dataset.plate,from:'',to:''};return repShow()}
  if(a==='alcopy'){var tx1=alText(S.alk);try{await navigator.clipboard.writeText(tx1);alert('تم النسخ')}catch(z){window.prompt('انسخ القائمة',tx1)}return}
