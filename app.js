@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='20 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='22 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -48,16 +48,16 @@ function norm(s){return String(s==null?'':s).replace(/\s+/g,' ').trim()}
 function rowsOf(wb,name){var ws=wb.Sheets[name];if(!ws)return[];var rg=XLSX.utils.decode_range(ws['!ref']||'A1');rg.s.r=0;rg.s.c=0;return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true,range:rg})}
 function findCol(h,txt,from){for(var i=from||0;i<h.length;i++)if(h[i]!=null&&norm(h[i]).indexOf(txt)===0)return i;return -1}
 function importBook(buf){
- var wb=XLSX.read(buf,{type:'array',sheets:['لوحة التحكم','القوة والمغادرون','السلف','الجزاءات','التأمينات','الملخص','المصفوفة','الرواتب','السيارات','بطاقات_الهوية','مسوغات_التعيين']});
+ var wb=XLSX.read(buf,{type:'array',sheets:['لوحة التحكم','القوة والمغادرون','السلف','الجزاءات','التأمينات','الملخص','المصفوفة','الرواتب','السيارات','غير مدرجين بالكشف','بطاقات_الهوية','مسوغات_التعيين']});
  var ctl=rowsOf(wb,'لوحة التحكم'),hr=-1,c0=-1;
  for(var i=0;i<12&&i<ctl.length;i++){var a=findCol(ctl[i],'الكود',9);if(a>=0&&findCol(ctl[i],'الاسم',9)>=0){hr=i;c0=a;break}}
  if(hr<0)throw new Error('ورقة لوحة التحكم مش بالشكل المتوقع');
  var h=ctl[hr],C={code:c0,name:findCol(h,'الاسم',c0),dept:findCol(h,'القسم',c0),job:findCol(h,'الوظيفة',c0),hire:findCol(h,'تاريخ التعيين',c0),
-  nid:findCol(h,'الرقم القومي',c0),phone:findCol(h,'رقم التليفون',c0),pst:findCol(h,'تاريخ تجديد التص',c0),pdays:findCol(h,'مدة التصريح',c0),base:findCol(h,'الراتب الأساسي',c0),birth:findCol(h,'تاريخ الميلاد',c0),bplace:findCol(h,'محل الميلاد',c0),addr:findCol(h,'العنوان',c0),qual:findCol(h,'المؤهل',c0),note:findCol(h,'ملاحظات (الموظف)',c0),madv:findCol(h,'تعديل يدوي للسلفة',c0),bal:findCol(h,'الرصيد السنوي',c0)};
+  nid:findCol(h,'الرقم القومي',c0),phone:findCol(h,'رقم التليفون',c0),pst:findCol(h,'تاريخ تجديد التص',c0),pdays:findCol(h,'مدة التصريح',c0),pno:findCol(h,'رقم التصريح',c0),pgate:findCol(h,'رقم البوابة',c0),xveh:findCol(h,'رقم لوحة السيارة',c0),base:findCol(h,'الراتب الأساسي',c0),birth:findCol(h,'تاريخ الميلاد',c0),bplace:findCol(h,'محل الميلاد',c0),addr:findCol(h,'العنوان',c0),qual:findCol(h,'المؤهل',c0),note:findCol(h,'ملاحظات (الموظف)',c0),madv:findCol(h,'تعديل يدوي للسلفة',c0),bal:findCol(h,'الرصيد السنوي',c0)};
  var emps=[],by={};
  for(var r=hr+1;r<ctl.length;r++){var x=ctl[r],nm=norm(x[C.name]);if(!nm)break;
   var e={code:norm(x[C.code]),name:nm,dept:norm(x[C.dept]),job:norm(x[C.job]),hire:ser(x[C.hire]),nid:norm(x[C.nid]),phone:norm(x[C.phone]),
-   pst:ser(x[C.pst]),pdays:Number(x[C.pdays])||80,birth:C.birth>=0?ser(x[C.birth]):null,bplace:C.bplace>=0?norm(x[C.bplace]):'',addr:C.addr>=0?norm(x[C.addr]):'',qual:C.qual>=0?norm(x[C.qual]):'',note:C.note>=0?norm(x[C.note]):'',madv:C.madv>=0&&typeof x[C.madv]==='number'?x[C.madv]:null,base:Number(x[C.base])||null,sum:null,days:null,pay:null};
+   pst:ser(x[C.pst]),pdays:Number(x[C.pdays])||80,pno:C.pno>=0?norm(x[C.pno]):'',pgate:C.pgate>=0?norm(x[C.pgate]):'',xveh:C.xveh>=0?norm(x[C.xveh]):'',birth:C.birth>=0?ser(x[C.birth]):null,bplace:C.bplace>=0?norm(x[C.bplace]):'',addr:C.addr>=0?norm(x[C.addr]):'',qual:C.qual>=0?norm(x[C.qual]):'',note:C.note>=0?norm(x[C.note]):'',madv:C.madv>=0&&typeof x[C.madv]==='number'?x[C.madv]:null,base:Number(x[C.base])||null,sum:null,days:null,pay:null};
   emps.push(e);by[nm]=e}
  var sm=rowsOf(wb,'الملخص'),sh=sm[0]||[],K={name:2,pres:findCol(sh,'أيام حضور'),fri:findCol(sh,'جمعة'),rest:findCol(sh,'راحة'),ann:findCol(sh,'إجازة اعتيادي'),
   abs:findCol(sh,'غياب بدون'),exc:findCol(sh,'غياب بإذن'),ded:findCol(sh,'إجمالي أيام الخص'),bal:findCol(sh,'الرصيد المتبقي')};
@@ -71,8 +71,8 @@ function importBook(buf){
  var ad=rowsOf(wb,'السلف');for(i=1;i<ad.length;i++){var ar=ad[i],ac=norm(ar[0]);if(!/^\d+$/.test(ac)||!bc[String(Number(ac))])continue;(bc[String(Number(ac))].advs=bc[String(Number(ac))].advs||[]).push({t:norm(ar[2]),d:ser(ar[3]),a:ar[4],k:norm(ar[5]),st:norm(ar[7]),n:norm(ar[8])})}
  var pn=rowsOf(wb,'الجزاءات');for(i=3;i<pn.length;i++){var pr2=pn[i],pc=norm(pr2[1]);if(!/^\d+$/.test(pc)||!bc[String(Number(pc))])continue;(bc[String(Number(pc))].pens=bc[String(Number(pc))].pens||[]).push({d:ser(pr2[3]),n:pr2[4],r:norm(pr2[5])})}
  var ins=rowsOf(wb,'التأمينات');for(i=1;i<ins.length;i++){var ir=ins[i],ic=norm(ir[7]);if(!/^\d+$/.test(ic)||!bc[String(Number(ic))])continue;bc[String(Number(ic))].ins={no:norm(ir[2]),job:norm(ir[5]),st:norm(ir[6])}}
- var cr=rowsOf(wb,'السيارات'),ch=cr[0]||[],Q={plate:findCol(ch,'رقم السيارة'),type:findCol(ch,'النوع'),color:findCol(ch,'اللون'),use:findCol(ch,'الاستخدام'),gate:findCol(ch,'رقم البوابة'),pst:findCol(ch,'تاريخ تجديد'),pdays:findCol(ch,'مدة التصريح')},cars=[];
- for(i=1;i<cr.length;i++){var cx=cr[i];if(!norm(cx[Q.plate]))continue;cars.push({plate:norm(cx[Q.plate]),type:norm(cx[Q.type]),color:norm(cx[Q.color]),use:norm(cx[Q.use]),gate:norm(cx[Q.gate]),pst:ser(cx[Q.pst]),pdays:Number(cx[Q.pdays])||80})}
+ var cr=rowsOf(wb,'السيارات'),ch=cr[0]||[],Q={plate:findCol(ch,'رقم السيارة'),type:findCol(ch,'النوع'),color:findCol(ch,'اللون'),use:findCol(ch,'الاستخدام'),gate:findCol(ch,'رقم البوابة'),pst:findCol(ch,'تاريخ تجديد'),pdays:findCol(ch,'مدة التصريح'),pno:findCol(ch,'رقم التصريح'),dcode:findCol(ch,'كود السائق'),dname:findCol(ch,'اسم السائق')},cars=[];
+ for(i=1;i<cr.length;i++){var cx=cr[i];if(!norm(cx[Q.plate]))continue;cars.push({plate:norm(cx[Q.plate]),type:norm(cx[Q.type]),color:norm(cx[Q.color]),use:norm(cx[Q.use]),gate:norm(cx[Q.gate]),pst:ser(cx[Q.pst]),pdays:Number(cx[Q.pdays])||80,pno:Q.pno>=0?norm(cx[Q.pno]):'',dcode:Q.dcode>=0?norm(cx[Q.dcode]):'',dname:Q.dname>=0?norm(cx[Q.dname]):''})}
  var cd=rowsOf(wb,'بطاقات_الهوية'),ch2=-1,CC={};
  for(i=0;i<Math.min(12,cd.length);i++){var hh=cd[i].map(function(v){return norm(v)});var a1=-1;hh.forEach(function(t,j){if(t.indexOf('الرقم القومي')===0)a1=j});if(a1>=0&&findCol(cd[i],'الاسم كما')>=0){ch2=i;CC={bn:findCol(cd[i],'الاسم في الكشف'),nm:findCol(cd[i],'الاسم كما'),nid:a1,birth:findCol(cd[i],'تاريخ الميلاد'),gen:findCol(cd[i],'النوع'),addr:findCol(cd[i],'العنوان'),job:findCol(cd[i],'الوظيفة'),no:findCol(cd[i],'رقم البطاقة'),iss:findCol(cd[i],'تاريخ الإصدار'),exp:findCol(cd[i],'تاريخ الانتهاء'),note:findCol(cd[i],'ملاحظات')};break}}
  var warn=[],ncard=0;
@@ -86,7 +86,10 @@ function importBook(buf){
  var reg=false;try{var lr=rowsOf(wb,'القوة والمغادرون'),st=-1;for(var q=0;q<lr.length;q++){if(norm(lr[q][0]).indexOf('سجل تركوا العمل')>=0){st=q;break}}
   if(st>=0){reg=true;var tdy=today(),byc={};emps.forEach(function(e){if(/^\d+$/.test(e.code))byc[String(Number(e.code))]=e});
    for(var q2=st+2;q2<lr.length;q2++){var cd=norm(lr[q2][0]);if(!cd||!/^\d+$/.test(cd))break;var em=byc[String(Number(cd))],dt=ser(lr[q2][2]);if(!em||dt==null||dt>tdy)continue;em.inactive=true;em.inactiveAt=dt;em.reason=/استقال/.test(norm(lr[q2][3]))?'res':'term'}}}catch(x){reg=false}
- return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars,docNames:docNames,hasCards:ch2>=0,warn:warn,reg:reg}}
+ var ext=[];try{var xr=rowsOf(wb,'غير مدرجين بالكشف'),xh=-1;for(i=0;i<6&&i<xr.length;i++){if(findCol(xr[i],'الاسم')>=0&&findCol(xr[i],'الرقم القومي')>=0){xh=i;break}}
+ if(xh>=0){var XH=xr[xh],XC={name:findCol(XH,'الاسم'),nid:findCol(XH,'الرقم القومي'),birth:findCol(XH,'تاريخ الميلاد'),bplace:findCol(XH,'محل الميلاد'),addr:findCol(XH,'العنوان'),qual:findCol(XH,'المؤهل'),job:findCol(XH,'الوظيفة'),phone:findCol(XH,'التليفون'),freq:findCol(XH,'جهة التردد'),gate:findCol(XH,'رقم البوابة'),note:findCol(XH,'ملاحظات'),pst:findCol(XH,'تاريخ تجديد'),pdays:findCol(XH,'مدة التصريح')};
+  for(i=xh+1;i<xr.length;i++){var xx=xr[i],g=function(k){return XC[k]>=0&&xx[XC[k]]!=null?norm(xx[XC[k]]):''};if(!g('name'))continue;ext.push({name:g('name'),nid:g('nid'),birth:XC.birth>=0?ser(xx[XC.birth]):null,bplace:g('bplace'),addr:g('addr'),qual:g('qual'),job:g('job'),phone:g('phone'),freq:g('freq'),gate:g('gate'),note:g('note'),pst:XC.pst>=0?ser(xx[XC.pst]):null,pdays:XC.pdays>=0?(Number(xx[XC.pdays])||80):80})}}}catch(xe){}
+ return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars,ext:ext,docNames:docNames,hasCards:ch2>=0,warn:warn,reg:reg}}
 /* demo data (invented) */
 function demo(){
  var N=['أحمد سامي','محمود حسن','سارة علي','خالد يوسف','منى إبراهيم','ياسر فاروق','هدى مصطفى','عمر طارق','نادية كمال','كريم رضا','إيمان سعيد','طه عادل'],
@@ -101,13 +104,13 @@ function demo(){
  return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars,demo:true}}
 
 /* daily attendance: parse + match */
-var ST={pres:'حضور',abs:'غياب',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
+var ST={pres:'حضور',abs:'غياب',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل سهر',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
 var STO=['pres','abs','absx','lv','lvb','lvj','rest','restn'];
 function n1(t){return String(t).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,function(c){return String(c.charCodeAt(0)-1632)}).replace(/[۰-۹]/g,function(c){return String(c.charCodeAt(0)-1776)})}
 function stripT(t){return String(t).replace(/[\u064B-\u065F\u0670\u0640]/g,'')}
-var SRE=/(غياب\s*(?:بدون\s*اذن|ب?\s*اذن)?|اجازه\s*(?:بدل|بيات|بايت|مبيت|جواز)?|راحه\s*(?:مبيت|بيات|بايت)?|حضور)/;
+var SRE=/(غياب\s*(?:بدون\s*اذن|ب?\s*اذن)?|اجازه\s*(?:بدل(?:\s*(?:سهر\w*))?|بيات|بايت|مبيت|جواز)?|راحه\s*(?:مبيت|بيات|بايت)?|بدل\s*سهر\w*|بدل(?!\s*(?:مبيت|بيات|بايت))|حضور)/;
 function stKey(x){if(!/غياب/.test(x)&&/(مبيت|بيات|بايت|ميبت)/.test(x))return'restn';if(/راحه/.test(x))return /مبيت|بيات|بايت/.test(x)?'restn':'rest';if(/غياب/.test(x))return /بدون/.test(x)?'abs':(/اذن/.test(x)?'absx':'abs');
- if(/اجازه/.test(x))return /بدل/.test(x)?'lvb':/جواز/.test(x)?'lvj':'lv';if(/حضور/.test(x))return'pres';return null}
+ if(/بدل/.test(x)&&!/اجازه/.test(x))return'lvb';if(/اجازه/.test(x))return /بدل/.test(x)?'lvb':/جواز/.test(x)?'lvj':'lv';if(/حضور/.test(x))return'pres';return null}
 var TITLES={'المسؤول':1,'مسؤول':1,'المسئول':1,'مسئول':1,'مشرف':1,'المشرف':1,'مهندس':1,'رئيس':1,'القسم':1,'استاذ':1,'دكتور':1,'م':1,'د':1};
 function cleanName(t){t=t.replace(/\([^)]*\)/g,' ').replace(/[^\u0600-\u06FFa-zA-Z\s\/]/g,' ');
  var segs=t.split('/').map(function(sg){return sg.split(/\s+/).filter(function(w){return w&&!TITLES[n1(w)]}).join(' ')}).filter(Boolean);
@@ -291,12 +294,12 @@ function vDaily(){var d=S.data,days=d.days||{},ks=Object.keys(days).sort().rever
  var sel=want,g=dayAgg(days[sel]),A=g.A;
  h+=inp;
  h+='<div class="tiles"><div class="tile" data-dl="pres" data-dd="'+sel+'" data-dn="حضور"><b>'+A.pres+'</b><span>حضور</span></div><div class="tile'+(nabs(A)?' alert':'')+'" data-dl="abs,absx" data-dd="'+sel+'" data-dn="غياب"><b>'+nabs(A)+'</b><span>غياب</span></div><div class="tile" data-dl="lv,lvb,lvj" data-dd="'+sel+'" data-dn="إجازات"><b>'+nlv(A)+'</b><span>إجازات</span></div><div class="tile" data-dl="rest,restn" data-dd="'+sel+'" data-dn="راحات"><b>'+nrest(A)+'</b><span>راحات</span></div></div>';
- h+='<div class="card"><h2>تفصيل '+dayDmy(sel)+'</h2>'+kvd('غياب بدون إذن','abs',A.abs,sel)+kvd('غياب بإذن','absx',A.absx,sel)+kvd('إجازة','lv',A.lv,sel)+kvd('إجازة بدل','lvb',A.lvb,sel)+kvd('إجازة جواز','lvj',A.lvj,sel)+kvd('راحة','rest',A.rest,sel)+kvd('راحة مبيت','restn',A.restn,sel)+kvd('إجمالي المسجلين','pres,abs,absx,lv,lvb,lvy,lvj,rest,restn',A.tot,sel)+'</div>';
+ h+='<div class="card"><h2>تفصيل '+dayDmy(sel)+'</h2>'+kvd('غياب بدون إذن','abs',A.abs,sel)+kvd('غياب بإذن','absx',A.absx,sel)+kvd('إجازة','lv',A.lv,sel)+kvd('إجازة بدل سهر','lvb',A.lvb,sel)+kvd('إجازة جواز','lvj',A.lvj,sel)+kvd('راحة','rest',A.rest,sel)+kvd('راحة مبيت','restn',A.restn,sel)+kvd('إجمالي المسجلين','pres,abs,absx,lv,lvb,lvy,lvj,rest,restn',A.tot,sel)+'</div>';
  h+='<div class="card"><h2>الأقسام</h2>'+g.order.map(function(k){return'<div class="row"><div class="g"><div class="n">'+esc(k)+'</div><div class="s">'+cell(g.D[k])+'</div></div></div>'}).join('')+'</div>';
  h+='<div class="card"><h2>آخر الأيام</h2>'+ks.slice(0,14).map(function(k){var a=dayAgg(days[k]).A;return'<div class="row" data-day="'+k+'"><div class="g"><div class="n">'+dayDmy(k)+'</div><div class="s">'+cell(a)+'</div></div></div>'}).join('')+'</div>';
  h+='<div style="padding:0 0 8px"><button class="btn" data-a="dayadd">إدخال حضور يوم</button><button class="btn sec" data-a="dayedit">تعديل / إعادة إدخال '+dayDmy(sel)+'</button><button class="btn dng" data-a="daydel">حذف بيانات '+dayDmy(sel)+'</button></div>';return h}
 function vDl(){var D=S.dl,day=(S.data.days||{})[D.d],h='',n=0,ix={};S.data.emps.forEach(function(e,i){ix[ekey(e)]=i});
- var lab={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
+ var lab={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل سهر',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
  h+='<div class="card"><h2>'+esc(D.n)+' - '+dayDmy(D.d)+'</h2>';
  ((day&&day.recs)||[]).forEach(function(r){if(r.s==='lvy')r.s='restn';if(D.s.indexOf(r.s)<0)return;n++;var i=r.k!=null?ix[r.k]:undefined;h+='<div class="row"'+(i!=null?' data-emp="'+i+'"':'')+'><div class="g"><div class="n">'+esc(r.n)+'</div><div class="s">'+esc(r.d||'')+(D.s.length>1?' - '+esc(lab[r.s]||''):'')+(i==null?' - مش مربوط بملف موظف':'')+'</div></div>'+(i!=null?'<span class="badge">فتح</span>':'')+'</div>'});
  if(!n)h+='<div class="empty">مفيش أسماء</div>';
@@ -353,18 +356,25 @@ function vEmp(){var e=S.data.emps[S.emp],p=permit(e.pst,e.pdays),s=e.sum||{},h=(
  var drv=isDrv(e)?drvCard(e):'';
  return shell(e.name,'<button class="back" data-a="back">‹ رجوع للقائمة</button>'+av+drv+h,true)}
 function isDrv(e){return /سواق|سائق|driver/i.test(e.job||'')}
+function evh(e){return e.xveh||e.veh||''}
 function carOf(pl){return pl?(S.data.cars||[]).filter(function(c){return c.plate===pl})[0]:null}
-function drvCard(e){var c=carOf(e.veh),h='<div class="card"><h2>السيارة</h2><div class="kv"><span>السيارة</span><select id="vsel" style="max-width:62%;font:inherit;padding:6px"><option value="">- بدون -</option>'+(S.data.cars||[]).map(function(x){return'<option value="'+esc(x.plate)+'"'+(x.plate===e.veh?' selected':'')+'>'+esc(x.plate)+' - '+esc(x.type)+'</option>'}).join('')+(e.veh&&!c?'<option value="'+esc(e.veh)+'" selected>'+esc(e.veh)+' (مش في القائمة)</option>':'')+'</select></div>';
- if(c){var p=permit(c.pst,c.pdays);h+=kv('نوع السيارة',c.type+' '+c.color)+kv('البوابة',c.gate)+kv('تاريخ تجديد تصريح السيارة',dmy(c.pst))+kv('ينتهي',dmy(p.end))+'<div class="kv"><span>حالة تصريح السيارة</span>'+pBadge(p)+'</div>'}
- h+='</div><div class="card"><h2>تصاريح السواق (بوابة 2) - مسجلة على التليفون</h2>';var pe=(e.pent||[]).slice().sort(function(a,b){return b.to-a.to});
+function drvCard(e){var c=carOf(evh(e)),h='<div class="card"><h2>السيارة</h2>'+(e.xveh?kv('السيارة (من الإكسل)',e.xveh):'<div class="kv"><span>السيارة</span><select id="vsel" style="max-width:62%;font:inherit;padding:6px"><option value="">- بدون -</option>'+(S.data.cars||[]).map(function(x){return'<option value="'+esc(x.plate)+'"'+(x.plate===e.veh?' selected':'')+'>'+esc(x.plate)+' - '+esc(x.type)+'</option>'}).join('')+(e.veh&&!c?'<option value="'+esc(e.veh)+'" selected>'+esc(e.veh)+' (مش في القائمة)</option>':'')+'</select></div>');
+ if(e.xveh&&!c)h+='<div class="kv"><span>تنبيه</span><b>اللوحة مش موجودة في شيت السيارات</b></div>';
+ if(c){var p=permit(c.pst,c.pdays);h+=kv('نوع السيارة',c.type+' '+c.color)+kv('رقم تصريح السيارة',c.pno)+kv('البوابة',c.gate)+kv('تاريخ تجديد تصريح السيارة',dmy(c.pst))+kv('ينتهي',dmy(p.end))+'<div class="kv"><span>حالة تصريح السيارة</span>'+pBadge(p)+'</div>'}
+ h+='</div>';if(e.pno||e.pgate){var pp=permit(e.pst,e.pdays);h+='<div class="card"><h2>تصريح السواق (من الإكسل)</h2>'+kv('رقم التصريح',e.pno)+kv('البوابة',e.pgate)+kv('تاريخ التجديد',dmy(e.pst))+kv('ينتهي',dmy(pp.end))+'<div class="kv"><span>الحالة</span>'+pBadge(pp)+'</div></div>'}
+ h+='<div class="card"><h2>صور وملاحظات التصريح - على التليفون فقط</h2>';var pe=(e.pent||[]).slice().sort(function(a,b){return b.to-a.to});
  pe.forEach(function(x,i){var left=Math.round((x.to-today())/86400000),st=left<0?'<span class="badge red">منتهي</span>':left<=7?'<span class="badge amb">قارب</span>':'<span class="badge">ساري</span>';h+='<div class="row"><div class="g"><div class="n">تصريح '+esc(x.no||'-')+' - بوابة '+esc(x.gate||'-')+'</div><div class="s">من '+dmy(x.from)+' إلى '+dmy(x.to)+' ('+left+' يوم)</div></div>'+st+(x.img?'<button class="badge" data-a="vdoc" data-id="'+x.img+'">صورة</button>':'')+'<button class="badge red" data-a="pdel" data-id="'+x.at+'">حذف</button></div>'});
  if(!pe.length)h+='<div class="empty">مفيش تصاريح متسجلة</div>';
  return h+'<div style="padding:8px 14px"><button class="btn" data-a="padd">إضافة تصريح جديد</button></div></div>'}
+function cleanImg(src,rot){return new Promise(function(res,rej){var im=new Image();im.onload=function(){var W=im.naturalWidth,H=im.naturalHeight,k=Math.min(1,1600/Math.max(W,H)),w=Math.round(W*k),h=Math.round(H*k),sw=rot%180?h:w,sh=rot%180?w:h,c=document.createElement('canvas');c.width=sw;c.height=sh;var x=c.getContext('2d');x.translate(sw/2,sh/2);x.rotate(rot*Math.PI/180);x.drawImage(im,-w/2,-h/2,w,h);
+ try{var d=x.getImageData(0,0,sw,sh),p=d.data,hist=new Array(256).fill(0),n=sw*sh;for(var i=0;i<p.length;i+=4)hist[Math.round(.299*p[i]+.587*p[i+1]+.114*p[i+2])]++;var a=0,lo=0,hi=255,t1=n*.01,t2=n*.99;for(var v=0;v<256;v++){a+=hist[v];if(a<t1)lo=v;if(a<=t2)hi=v}
+ if(hi-lo>20){var sc=255/(hi-lo);for(i=0;i<p.length;i+=4){p[i]=Math.max(0,Math.min(255,(p[i]-lo)*sc));p[i+1]=Math.max(0,Math.min(255,(p[i+1]-lo)*sc));p[i+2]=Math.max(0,Math.min(255,(p[i+2]-lo)*sc))}x.putImageData(d,0,0)}}catch(z){}
+ res(c.toDataURL('image/jpeg',0.88))};im.onerror=function(){rej(new Error('img'))};im.src=src})}
 function pSheet(){var e=S.data.emps[S.emp],ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end';var I='style="width:100%;font:inherit;padding:8px;margin:4px 0 8px;box-sizing:border-box"';
- ov.innerHTML='<div style="background:#fff;width:100%;border-radius:16px 16px 0 0;padding:14px;max-height:90vh;overflow:auto"><b>تصريح جديد</b><br>رقم التصريح<input id="pn" '+I+'>البوابة<input id="pg" value="2" '+I+'>تاريخ الإصدار<input id="pf" type="date" '+I+'>تاريخ الانتهاء<input id="pt" type="date" '+I+'>صورة التصريح (اختياري)<input id="pi" type="file" accept="image/*" '+I+'><button class="btn" id="ps">حفظ</button> <button class="btn sec" id="px">إلغاء</button></div>';document.body.appendChild(ov);
+ ov.innerHTML='<div style="background:#fff;width:100%;border-radius:16px 16px 0 0;padding:14px;max-height:90vh;overflow:auto"><b>تصريح جديد</b><br>رقم التصريح<input id="pn" '+I+'>البوابة<input id="pg" value="2" '+I+'>تاريخ الإصدار<input id="pf" type="date" '+I+'>تاريخ الانتهاء<input id="pt" type="date" '+I+'>صورة التصريح (اختياري)<input id="pi" type="file" accept="image/*" '+I+'>تدوير الصورة<select id="pr" '+I+'><option value="0">بدون</option><option value="90">90 يمين</option><option value="180">180</option><option value="270">90 شمال</option></select><button class="btn" id="ps">حفظ</button> <button class="btn sec" id="px">إلغاء</button></div>';document.body.appendChild(ov);
  ov.querySelector('#px').onclick=function(){ov.remove()};
  ov.querySelector('#ps').onclick=async function(){var f=ov.querySelector('#pf').value,t=ov.querySelector('#pt').value;if(!t)return alert('اكتب تاريخ الانتهاء');var x={no:ov.querySelector('#pn').value.trim(),gate:ov.querySelector('#pg').value.trim(),from:f?Date.parse(f+'T00:00:00Z'):null,to:Date.parse(t+'T00:00:00Z'),at:Date.now()};
-  var fl=ov.querySelector('#pi').files[0];if(fl){try{var u0=await new Promise(function(r,j){var fr=new FileReader();fr.onload=function(){r(fr.result)};fr.onerror=j;fr.readAsDataURL(fl)});var id=rid();await dput(id,await encDoc(u0));x.img=id}catch(z){return alert('تعذر قراءة الصورة')}}
+  var fl=ov.querySelector('#pi').files[0];if(fl){try{var u0=await new Promise(function(r,j){var fr=new FileReader();fr.onload=function(){r(fr.result)};fr.onerror=j;fr.readAsDataURL(fl)});var id=rid();u0=await cleanImg(u0,+ov.querySelector('#pr').value);await dput(id,await encDoc(u0));x.img=id}catch(z){return alert('تعذر قراءة الصورة')}}
   (e.pent=e.pent||[]).push(x);await save();ov.remove();render()}}
 async function loadAv(){var el=document.getElementById('avc');if(!el||S.emp==null)return;var e=S.data.emps[S.emp];if(!e||!e.photo)return;try{var tx=await dget(e.photo);if(!tx)return;var u=await decDoc(tx);if(document.getElementById('avc')===el){el.textContent='';el.style.backgroundImage='url('+u+')'}}catch(x){}}
 function toSq(src,crop){return new Promise(function(res,rej){var im=new Image();im.onload=function(){var W=im.naturalWidth,H=im.naturalHeight,sx,sy,sw,sh;if(crop){sw=W*0.30;sh=sw;sx=W*0.04;sy=H*0.06;if(sy+sh>H)sh=H-sy}else{sw=sh=Math.min(W,H);sx=(W-sw)/2;sy=(H-sh)/2}var c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,256,256);res(c.toDataURL('image/jpeg',0.85))};im.onerror=function(){rej(new Error('img'))};im.src=src})}
@@ -376,8 +386,18 @@ function avSheet(){var e=S.data.emps[S.emp],ov=document.createElement('div');ov.
  var d=ov.querySelector('#avd');if(d)d.onclick=async function(){if(e.photo)await ddel(e.photo);delete e.photo;await save();cl();render()}}
 function vArch(){var h='<div class="card"><h2>الأرشيف (موظفين غير نشطين)</h2>',n=0;S.data.emps.forEach(function(e,i){if(!e.inactive)return;n++;h+='<div class="row" data-emp="'+i+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">'+esc(e.job)+(e.dept?' - '+esc(e.dept):'')+(e.reason?' - '+(e.reason==='res'?'استقالة':'استغناء'):'')+(e.inactiveAt?' - '+dmy(e.inactiveAt):'')+'</div></div><span class="badge">عرض</span></div>'});
  if(!n)h+='<div class="empty">الأرشيف فاضي</div>';return shell('الأرشيف',h+'</div>','x')}
+function nTok(x){return norm(x).replace(/^م\s+/,'').split(/\s+/).filter(function(w){return w.length>1})}
+function extCars(x){var nt=norm(x.name).split(/\s+/);return(S.data.cars||[]).filter(function(c){var u=nTok(c.use);return u.length>=2&&u.every(function(w){return nt.indexOf(w)>=0})})}
+function vExt(){var L=S.data.ext||[],h='';if(S.xi!=null&&L[S.xi]){var x=L[S.xi],p=x.pst!=null?permit(x.pst,x.pdays):null,cs=extCars(x);h+='<button class="back" data-a="xlist">‹ رجوع للقائمة</button><div class="card"><h2>'+esc(x.name)+'</h2>'+kv('الوظيفة',x.job)+kv('الرقم القومي',x.nid)+kv('تاريخ الميلاد',dmy(x.birth))+kv('محل الميلاد',x.bplace)+kv('العنوان',x.addr)+kv('المؤهل',x.qual)+kv('التليفون',x.phone)+kv('جهة التردد',x.freq)+kv('رقم البوابة',x.gate)+(x.note?kv('ملاحظات',x.note):'')+'</div>';
+  if(p)h+='<div class="card"><h2>التصريح</h2>'+kv('تاريخ التجديد',dmy(x.pst))+kv('ينتهي',dmy(p.end))+'<div class="kv"><span>الحالة</span>'+pBadge(p)+'</div></div>';
+  if(cs.length){h+='<div class="card"><h2>السيارة (مربوطة بالاسم - راجعها)</h2>';cs.forEach(function(c){var q=permit(c.pst,c.pdays);h+=kv('رقم السيارة',c.plate)+kv('النوع',c.type+' '+c.color)+kv('البوابة',c.gate)+kv('تاريخ تجديد تصريح السيارة',dmy(c.pst))+kv('ينتهي',dmy(q.end))+'<div class="kv"><span>الحالة</span>'+pBadge(q)+'</div>'});h+='</div>'}
+  return shell(x.name,h,true)}
+ h+='<div class="card"><h2>استشاريين وغير مدرجين ('+L.length+')</h2><p class="note" style="margin:10px 14px">مش محسوبين في عدد الموظفين ولا الحضور ولا الخصومات. للقراءة بس من الإكسل.</p>';
+ L.forEach(function(x,i){var cs=extCars(x);h+='<div class="row" data-xi="'+i+'"><div class="g"><div class="n">'+esc(x.name)+'</div><div class="s">'+esc(x.job)+(cs.length?' - سيارة '+esc(cs[0].plate):'')+'</div></div><span class="badge">فتح</span></div>'});
+ if(!L.length)h+='<div class="empty">مفيش بيانات. حدّث من Drive</div>';
+ return shell('استشاريين وغير مدرجين',h+'</div>',true)}
 function vCars(){var h='<div class="card"><h2>تصاريح العربيات</h2>';S.data.cars.forEach(function(c){var p=permit(c.pst,c.pdays);
- h+='<div class="row"><div class="g"><div class="n">'+esc(c.plate)+'</div><div class="s">'+esc(c.type)+' '+esc(c.color)+' - '+esc(c.use)+'<br>ينتهي '+dmy(p.end)+(function(){var dn=S.data.emps.filter(function(e){return !e.inactive&&e.veh===c.plate}).map(function(e){return e.name});return dn.length?'<br>السواق: '+dn.map(esc).join('، '):''})()+'</div></div>'+pBadge(p)+'</div>'});
+ h+='<div class="row"><div class="g"><div class="n">'+esc(c.plate)+'</div><div class="s">'+esc(c.type)+' '+esc(c.color)+' - '+esc(c.use)+'<br>ينتهي '+dmy(p.end)+(function(){var dn=S.data.emps.filter(function(e){return !e.inactive&&evh(e)===c.plate}).map(function(e){return e.name});if(c.dname&&dn.indexOf(c.dname)<0)dn.push(c.dname);return dn.length?'<br>السواق: '+dn.map(esc).join('، '):''})()+'</div></div>'+pBadge(p)+'</div>'});
  return shell('السيارات',h+'</div>')}
 function vAtt(){var h='<div class="card"><h2>ملخص الحضور والخصم</h2>';S.data.emps.forEach(function(e,i){if(e.inactive)return;var s=e.sum||{};
  h+='<div class="row" data-emp="'+i+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">حضور '+fmt(s.pres)+' - اعتيادي '+fmt(s.ann)+' - غياب '+fmt(s.abs)+'</div></div>'+(s.ded?'<span class="badge red">خصم '+s.ded+'</span>':'<span class="badge">0</span>')+'</div>'});
@@ -392,14 +412,14 @@ function pcCard(){var L=pcLast(),h='<div class="card"><h2>إقفال الفتر�
  h+='<label class="note">تاريخ آخر يوم في الفترة اللي هتتقفل</label><input type="date" id="pce" value="'+(L?'':iso(today()-86400000))+'" style="width:100%;font-size:18px;padding:10px;box-sizing:border-box"><button class="btn" data-a="pcl">إقفال الفترة</button>';
  if(L)h+='<button class="btn sec" data-a="pcs">إرسال طلب الإقفال على واتساب</button>'+(L.st==='pending'?'<button class="btn dng" data-a="pcu">إلغاء آخر إقفال</button>':'');
  return h+'<p class="note">الإقفال بيتسجل في التطبيق فورًا. الإكسل بيتحدث لما تبعت الطلب وتتأكد منه، والتطبيق بيعرف بنفسه لما الملف الجديد يتحمل.</p></div></div>'}
-function vMore(){return shell('المزيد',gCard()+pcCard()+'<div class="card"><h2>الملفات</h2><div style="padding:8px 14px"><button class="btn" data-a="dayadd">إدخال حضور يوم (لصق التقرير)</button><button class="btn" data-a="fp">البصمة: عرض / استيراد</button><button class="btn" data-a="ids">بطاقات الهوية والمسوغات</button><p class="note">صور المسوغات: '+ndocs()+'</p><button class="btn sec" data-a="arch">الأرشيف ('+S.data.emps.filter(function(e){return e.inactive}).length+')</button><button class="btn" data-a="import">استيراد من ملف Excel</button><button class="btn sec" data-a="export">نسخة احتياطية مشفرة</button><button class="btn sec" data-a="restore">استرجاع نسخة احتياطية</button>'+(prevInfo()?'<button class="btn sec" data-a="prev">رجوع للنسخة قبل آخر استيراد ('+dmy(prevInfo().at)+')</button>':'')+'<input type="file" id="f" hidden></div></div>'+
+function vMore(){return shell('المزيد',gCard()+pcCard()+'<div class="card"><h2>الملفات</h2><div style="padding:8px 14px"><button class="btn" data-a="dayadd">إدخال حضور يوم (لصق التقرير)</button><button class="btn" data-a="fp">البصمة: عرض / استيراد</button><button class="btn" data-a="ids">بطاقات الهوية والمسوغات</button><p class="note">صور المسوغات: '+ndocs()+'</p><button class="btn sec" data-a="ext">استشاريين وغير مدرجين ('+(S.data.ext||[]).length+')</button><button class="btn sec" data-a="arch">الأرشيف ('+S.data.emps.filter(function(e){return e.inactive}).length+')</button><button class="btn" data-a="import">استيراد من ملف Excel</button><button class="btn sec" data-a="export">نسخة احتياطية مشفرة</button><button class="btn sec" data-a="restore">استرجاع نسخة احتياطية</button>'+(prevInfo()?'<button class="btn sec" data-a="prev">رجوع للنسخة قبل آخر استيراد ('+dmy(prevInfo().at)+')</button>':'')+'<input type="file" id="f" hidden></div></div>'+
  '<div class="card"><h2>التطبيق والتخزين</h2><div style="padding:8px 14px">'+(isStandalone()?'<p class="note">التطبيق مثبت وبيفتح من الأيقونة ✓</p>':(S.ip?'<button class="btn" data-a="install">تثبيت التطبيق على الشاشة الرئيسية</button>':'<p class="note">للتثبيت: من قايمة Chrome (⋮) اختار «تثبيت التطبيق» أو «Add to Home screen».</p>'))+'<p class="note">التخزين: '+(S.persist?'دائم ✓':'غير مضمون. ثبّت التطبيق عشان البيانات متتمسحش.')+'</p><p class="note">يشتغل من: '+esc(location.protocol==='file:'||location.protocol==='content:'?'ملف محلي (مش الأفضل)':location.host)+'</p></div></div><div class="card"><h2>الأمان</h2><div style="padding:8px 14px"><p class="note">'+(S.nostore?'تنبيه: المتصفح مش بيسمح بالحفظ هنا، والبيانات هتتمسح لما تقفل الصفحة. خد نسخة احتياطية مشفرة.':'')+'</p><p class="note">البيانات متشفرة على الموبايل ده بس، ومبتتبعتش لأي مكان. لو نسيت الباسورد مفيش طريقة لاسترجاعها.</p><button class="btn sec" data-a="demo">تحميل بيانات تجريبية</button><button class="btn dng" data-a="wipe">مسح كل البيانات من الموبايل</button></div></div><div class="note" style="text-align:center">الإصدار: '+VER+'</div><div id="msg" class="note"></div>')}
 function warnBox(){var w='';if(S.nostore)w+='المتصفح مش بيحفظ بيانات هنا، فأي حاجة هتتمسح لما تقفل الصفحة. ';if(/; wv\)|FBAN|FBAV|Instagram|Line\//.test(navigator.userAgent))w+='انت فاتح التطبيق جوه تطبيق تاني (زي واتساب)، وده بيمسح البيانات. افتح الرابط في Chrome نفسه. ';if(/^(file|content):/.test(location.protocol))w+='ده نسخة ملف مش العنوان الصح. افتح التطبيق من الأيقونة أو من https://mk8759109-hr.github.io/ ';return w?'<div class="warn">'+esc(w)+'</div>':''}
 function vLogin(){if(!(window.crypto&&crypto.subtle))return'<div class="login"><h1>شؤون العاملين</h1><p class="note">المتصفح ده مش بيدعم التشفير في الوضع ده. افتح الملف من تطبيق الملفات بمتصفح Chrome، أو من الرابط على الإنترنت.</p></div>';var has=!!lget();
  return'<div class="login"><h1>شؤون العاملين</h1>'+warnBox()+(S.share?'<p class="note">الملف المشترك جاهز. افتح بالباسورد وهيتستورد تلقائي.</p>':'')+'<p class="note">'+(has?'اكتب الباسورد لفتح البيانات':'أول مرة: اختار باسورد للتطبيق. هتحتاجه كل مرة، ومش هينفع نسترجعه.')+'</p><input type="password" id="pw" placeholder="الباسورد" autocomplete="'+(has?'current-password':'new-password')+'">'+
  (has?'':'<input type="password" id="pw2" placeholder="أعد كتابة الباسورد">')+'<div class="err" id="err"></div><button class="btn" data-a="login">'+(has?'فتح':'إنشاء')+'</button></div>'}
 function mig(){var d=S.data,ch=false;if(d&&d.days)Object.keys(d.days).forEach(function(k){(d.days[k].recs||[]).forEach(function(r){if(r.s==='lvy'){r.s='restn';ch=true}})});if(ch)save()}
-function render(){mig();var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,dl:vDl,dep:vDep,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;touch();loadAv()}
+function render(){mig();var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,dl:vDl,dep:vDep,ext:vExt,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;touch();loadAv()}
 function msg(t){var m=document.getElementById('msg');if(m)m.textContent=t}
 function lock(){var ov=document.getElementById('ov');if(ov)ov.remove();S.dkey=null;S.data=null;S.pass=null;S.emp=null;S.tab='home';S.q='';render()}
 function touch(){clearTimeout(S.timer);if(S.data)S.timer=setTimeout(lock,120000)}
@@ -430,14 +450,15 @@ app.addEventListener('change',async function(e){var tg=e.target;if(tg.id==='dsel
  if(ok){await save();render()}return}
  if(e.target.id==='per'){S.per=e.target.value;render()}});
 app.addEventListener('input',function(e){if(e.target.id==='dtx')S.dtext=e.target.value;if(e.target.id==='q'){S.q=e.target.value;document.getElementById('list').innerHTML=listEmps()}touch()});
-app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.target.closest('[data-tab],[data-emp],[data-a],[data-day],[data-dl],[data-dep]');if(!t)return;
+app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.target.closest('[data-tab],[data-emp],[data-a],[data-day],[data-dl],[data-dep],[data-xi]');if(!t)return;
+ if(t.dataset.xi!=null){S.xi=+t.dataset.xi;return render()}
  if(t.dataset.dep!=null&&!t.dataset.emp&&!t.dataset.a&&!t.dataset.tab){S.dep=t.dataset.dep;S.tab='dep';S.emp=null;window.scrollTo(0,0);return render()}
  if(t.dataset.dl){S.dl={s:t.dataset.dl.split(','),d:t.dataset.dd,n:t.dataset.dn};S.tab='dl';S.emp=null;window.scrollTo(0,0);return render()}
  if(t.dataset.tab){S.tab=t.dataset.tab;S.emp=null;S.rev=null;return render()}
  if(t.dataset.day){S.hday=t.dataset.day;return render()}
  if(t.dataset.emp!=null){S.emp=+t.dataset.emp;S.deact=false;return render()}
  var a=t.dataset.a;
- if(a==='back'){if(S.emp==null&&(S.tab==='fp'||S.tab==='ids'))S.tab='more';if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}if((S.tab==='dl'||S.tab==='dep')&&S.emp==null)S.tab='home';S.emp=null;S.deact=false;return render()}
+ if(a==='back'){if(S.tab==='ext'&&S.xi!=null&&S.emp==null){S.xi=null;return render()}if(S.emp==null&&(S.tab==='fp'||S.tab==='ids'||S.tab==='ext'))S.tab='more';if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}if((S.tab==='dl'||S.tab==='dep')&&S.emp==null)S.tab='home';S.emp=null;S.deact=false;return render()}
  if(a==='pcam'||a==='pgal'){var fi=document.getElementById(a==='pcam'?'dcam':'dgal');fi.value='';return fi.click()}
  if(a==='avset'){return avSheet()}
  if(a==='padd'){return pSheet()}
@@ -465,6 +486,8 @@ app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.targ
   var recs=[];Rv.depts.forEach(function(d){d.rows.forEach(function(w){if(w.inc)recs.push({n:w.name,d:d.name,s:w.st,k:w.k!=null?ekey(S.data.emps[w.k]):null})})});
   if(!recs.length){return}S.data.days=S.data.days||{};S.data.days[Rv.date]={recs:recs,at:Date.now()};S.hday=Rv.date;S.rev=null;S.tab='home';S.dtext='';await save();window.scrollTo(0,0);return render()}
  if(a==='arch'){S.tab='arch';return render()}
+ if(a==='ext'){S.tab='ext';S.xi=null;return render()}
+ if(a==='xlist'){S.xi=null;return render()}
  if(a==='deact'){S.deact=true;return render()}
  if(a==='cancel'){S.deact=false;return render()}
  if(a==='toggle'){var e2=S.data.emps[S.emp];
