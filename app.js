@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='16 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='17 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -301,6 +301,10 @@ function vDl(){var D=S.dl,day=(S.data.days||{})[D.d],h='',n=0,ix={};S.data.emps.
  ((day&&day.recs)||[]).forEach(function(r){if(r.s==='lvy')r.s='restn';if(D.s.indexOf(r.s)<0)return;n++;var i=r.k!=null?ix[r.k]:undefined;h+='<div class="row"'+(i!=null?' data-emp="'+i+'"':'')+'><div class="g"><div class="n">'+esc(r.n)+'</div><div class="s">'+esc(r.d||'')+(D.s.length>1?' - '+esc(lab[r.s]||''):'')+(i==null?' - مش مربوط بملف موظف':'')+'</div></div>'+(i!=null?'<span class="badge">فتح</span>':'')+'</div>'});
  if(!n)h+='<div class="empty">مفيش أسماء</div>';
  return shell(D.n+' ('+n+')',h+'</div>','x')}
+function vDep(){var D=S.dep,h='',n=0;h+='<div class="card"><h2>'+(D==='*'?'كل الموظفين':esc(D))+'</h2>';
+ S.data.emps.forEach(function(e,i){if(e.inactive)return;if(D!=='*'&&(e.dept||'بدون قسم')!==D)return;n++;h+='<div class="row" data-emp="'+i+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">'+esc(e.job||'')+(D==='*'&&e.dept?' - '+esc(e.dept):'')+(e.code?' - '+esc(e.code):'')+'</div></div><span class="badge">فتح</span></div>'});
+ if(!n)h+='<div class="empty">مفيش موظفين</div>';
+ return shell((D==='*'?'كل الموظفين':D)+' ('+n+')',h+'</div>','x')}
 function vHome(){var d=S.data,a=alerts(),act=d.emps.filter(function(e){return !e.inactive}),ded=act.reduce(function(s,e){return s+(e.sum&&e.sum.ded||0)},0),
  h='<div class="tiles"><div class="tile"><b>'+act.length+'</b><span>موظف</span></div><div class="tile"><b>'+ded+'</b><span>أيام خصم الفترة</span></div>'+
  '<div class="tile'+(a.e.length?' alert':'')+'"><b>'+a.e.length+'</b><span>تصاريح موظفين قاربت تنتهي</span></div><div class="tile'+(a.c.length?' alert':'')+'"><b>'+a.c.length+'</b><span>تصاريح عربيات قاربت تنتهي</span></div></div>';
@@ -308,7 +312,7 @@ function vHome(){var d=S.data,a=alerts(),act=d.emps.filter(function(e){return !e
  h+=vDaily();
  if(d.hasCards){var rg=d.emps.filter(function(e){return e.card}).length;h+='<div class="card"><h2>بطاقات الهوية</h2><div class="row" data-a="ids"><div class="g"><div class="n">المسجل بطاقاتهم '+rg+' من '+d.emps.length+'</div><div class="s">الناقص '+(d.emps.length-rg)+'</div></div><span class="badge">عرض</span></div></div>'}
  var dc={},dk2=[];act.forEach(function(e){var k=e.dept||'بدون قسم';if(!(k in dc)){dc[k]=0;dk2.push(k)}dc[k]++});
- h+='<div class="card"><h2>عدد الموظفين في كل قسم</h2><div class="kv"><span><b>الإجمالي</b></span><b>'+act.length+'</b></div>';dk2.sort(function(x,y){return dc[y]-dc[x]}).forEach(function(k){h+='<div class="kv"><span>'+esc(k)+'</span><b>'+dc[k]+'</b></div>'});if(!dk2.length)h+='<div class="empty">مفيش موظفين</div>';h+='</div>';
+ h+='<div class="card"><h2>عدد الموظفين في كل قسم</h2><div class="kv" data-dep="*" style="cursor:pointer"><span><b>الإجمالي</b></span><b>'+act.length+' ‹</b></div>';dk2.sort(function(x,y){return dc[y]-dc[x]}).forEach(function(k){h+='<div class="kv" data-dep="'+esc(k)+'" style="cursor:pointer"><span>'+esc(k)+'</span><b>'+dc[k]+' ‹</b></div>'});if(!dk2.length)h+='<div class="empty">مفيش موظفين</div>';h+='</div>';
  var MN2=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],nw=new Date(),per=S.per||'cur',o2='',R=0,T=0;
  for(var k=0;k<12;k++){var dm=new Date(Date.UTC(nw.getFullYear(),nw.getMonth()-k,1)),v=dm.getUTCFullYear()+'-'+('0'+(dm.getUTCMonth()+1)).slice(-2);o2+='<option value="'+v+'"'+(per===v||(per==='cur'&&k===0)?' selected':'')+'>'+MN2[dm.getUTCMonth()]+' '+dm.getUTCFullYear()+'</option>'}
  o2+='<option value="all"'+(per==='all'?' selected':'')+'>كل الفترات</option>';
@@ -370,7 +374,7 @@ function vLogin(){if(!(window.crypto&&crypto.subtle))return'<div class="login"><
  return'<div class="login"><h1>شؤون العاملين</h1>'+warnBox()+(S.share?'<p class="note">الملف المشترك جاهز. افتح بالباسورد وهيتستورد تلقائي.</p>':'')+'<p class="note">'+(has?'اكتب الباسورد لفتح البيانات':'أول مرة: اختار باسورد للتطبيق. هتحتاجه كل مرة، ومش هينفع نسترجعه.')+'</p><input type="password" id="pw" placeholder="الباسورد" autocomplete="'+(has?'current-password':'new-password')+'">'+
  (has?'':'<input type="password" id="pw2" placeholder="أعد كتابة الباسورد">')+'<div class="err" id="err"></div><button class="btn" data-a="login">'+(has?'فتح':'إنشاء')+'</button></div>'}
 function mig(){var d=S.data,ch=false;if(d&&d.days)Object.keys(d.days).forEach(function(k){(d.days[k].recs||[]).forEach(function(r){if(r.s==='lvy'){r.s='restn';ch=true}})});if(ch)save()}
-function render(){mig();var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,dl:vDl,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;touch()}
+function render(){mig();var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,dl:vDl,dep:vDep,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;touch()}
 function msg(t){var m=document.getElementById('msg');if(m)m.textContent=t}
 function lock(){var ov=document.getElementById('ov');if(ov)ov.remove();S.dkey=null;S.data=null;S.pass=null;S.emp=null;S.tab='home';S.q='';render()}
 function touch(){clearTimeout(S.timer);if(S.data)S.timer=setTimeout(lock,120000)}
@@ -399,13 +403,14 @@ app.addEventListener('change',async function(e){var tg=e.target;if(tg.id==='dsel
  if(ok){await save();render()}return}
  if(e.target.id==='per'){S.per=e.target.value;render()}});
 app.addEventListener('input',function(e){if(e.target.id==='dtx')S.dtext=e.target.value;if(e.target.id==='q'){S.q=e.target.value;document.getElementById('list').innerHTML=listEmps()}touch()});
-app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.target.closest('[data-tab],[data-emp],[data-a],[data-day],[data-dl]');if(!t)return;
+app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.target.closest('[data-tab],[data-emp],[data-a],[data-day],[data-dl],[data-dep]');if(!t)return;
+ if(t.dataset.dep!=null&&!t.dataset.emp&&!t.dataset.a&&!t.dataset.tab){S.dep=t.dataset.dep;S.tab='dep';S.emp=null;window.scrollTo(0,0);return render()}
  if(t.dataset.dl){S.dl={s:t.dataset.dl.split(','),d:t.dataset.dd,n:t.dataset.dn};S.tab='dl';S.emp=null;window.scrollTo(0,0);return render()}
  if(t.dataset.tab){S.tab=t.dataset.tab;S.emp=null;S.rev=null;return render()}
  if(t.dataset.day){S.hday=t.dataset.day;return render()}
  if(t.dataset.emp!=null){S.emp=+t.dataset.emp;S.deact=false;return render()}
  var a=t.dataset.a;
- if(a==='back'){if(S.emp==null&&(S.tab==='fp'||S.tab==='ids'))S.tab='more';if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}if(S.tab==='dl'&&S.emp==null)S.tab='home';S.emp=null;S.deact=false;return render()}
+ if(a==='back'){if(S.emp==null&&(S.tab==='fp'||S.tab==='ids'))S.tab='more';if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}if((S.tab==='dl'||S.tab==='dep')&&S.emp==null)S.tab='home';S.emp=null;S.deact=false;return render()}
  if(a==='pcam'||a==='pgal'){var fi=document.getElementById(a==='pcam'?'dcam':'dgal');fi.value='';return fi.click()}
  if(a==='vdoc'){var tx=await dget(t.dataset.id);if(!tx)return alert('الصورة مش موجودة');var im2=await decDoc(tx),ov=document.createElement('div');ov.id='ov';ov.style.cssText='position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column';ov.innerHTML='<button style="color:#fff;background:#222;border:0;padding:14px;font:inherit" id="ovx">إغلاق</button><img style="flex:1;min-height:0;object-fit:contain;width:100%">';ov.querySelector('img').src=im2;document.body.appendChild(ov);ov.querySelector('#ovx').onclick=function(){ov.remove()};return}
  if(a==='ddoc'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='تأكيد؟';return}var ee=S.data.emps[S.emp];ee.docs=ee.docs.filter(function(d){return d.id!==t.dataset.id});await ddel(t.dataset.id);await save();return render()}
