@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='17 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='18 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -224,7 +224,7 @@ function empIdCard(e){var c=e.card,h='<div class="card"><h2>بطاقة الهو�
  if(e.cimg&&(e.cimg.f||e.cimg.b))h+='<div style="padding:8px 14px">'+(e.cimg.f?'<button class="btn" data-a="vdoc" data-id="'+e.cimg.f+'">عرض وش البطاقة</button>':'')+(e.cimg.b?'<button class="btn sec" data-a="vdoc" data-id="'+e.cimg.b+'">عرض ضهر البطاقة</button>':'')+'</div>';
  else if(c)h+='<div class="note" style="margin:8px 14px">صور البطاقة مش موجودة في التطبيق (تتحمل مع استيراد ملف الإكسل).</div>';
  h+='</div>';
- var nm=S.data.docNames||[];if(e.ck&&nm.length){var n=ckCount(e);h+='<div class="card"><h2>مسوغات التعيين: مستلم '+n+' من '+nm.length+'</h2>'+nm.map(function(x,q){var v=e.ck[q]&&e.ck[q].indexOf('✓')===0;return'<div class="kv"><span>'+esc(x)+'</span>'+(v?'<span class="badge">'+esc(e.ck[q])+'</span>':'<span class="badge amb">ناقص</span>')+'</div>'}).join('')+'</div>'}
+ var nm=S.data.docNames||[];if(e.ck&&nm.length){var n=ckCount(e);h+='<div class="card"><h2>مسوغات التعيين: مستلم '+n+' من '+nm.length+'</h2>'+nm.map(function(x,q){var v=e.ck[q]&&e.ck[q].indexOf('✓')===0;return'<div class="kv"><span>'+esc(x)+'</span>'+(v?'<span class="badge"'+(/البطاقة/.test(x)&&e.cimg&&e.cimg.f?' data-a="vdoc" data-id="'+e.cimg.f+'" style="cursor:pointer"':'')+'>'+esc(e.ck[q])+'</span>':'<span class="badge amb">ناقص</span>')+'</div>'}).join('')+'</div>'}
  return h}
 
 /* Google Drive sync (read-only): newest xlsx in the folder */
@@ -384,6 +384,7 @@ function prevInfo(){try{var o=JSON.parse(localStorage.getItem(PKEY)||'null');ret
 async function applyImport(buf){var old=S.data,nd=importBook(buf),imgs={},inote='';
  try{imgs=await cardImages(buf)}catch(x){inote=x.message==='nods'?'المتصفح مش بيدعم قراءة صور البطاقات':'تعذر قراءة صور البطاقات'}
  if(old&&old.emps){var m={};old.emps.forEach(function(o){m[o.code+'|'+o.name]=o});nd.dsalt=old.dsalt;if(old.pclose)nd.pclose=old.pclose;pcSync(nd);if(old.days)nd.days=old.days;if(old.fp)nd.fp=old.fp;nd.emps.forEach(function(e){var o=m[e.code+'|'+e.name];if(!o)return;if(o.docs)e.docs=o.docs;if(o.cimg)e.cimg=o.cimg;if(o.inactive&&!nd.reg){e.inactive=true;if(o.inactiveAt!=null)e.inactiveAt=o.inactiveAt;if(o.reason)e.reason=o.reason}});if(!nd.dsalt)delete nd.dsalt}
+ await dkey();nd.dsalt=S.data.dsalt;
  for(var bi in imgs){var ee2=nd.emps[+bi];if(!ee2)continue;var old2=ee2.cimg;ee2.cimg={};for(var sd in imgs[bi]){var nid2=rid();await dput(nid2,await encDoc(imgs[bi][sd]));ee2.cimg[sd]=nid2;if(old2&&old2[sd])await ddel(old2[sd])}}
  nd.imgNote=inote;await keepPrev();S.data=nd;await save();return nd}
 async function importShared(){S.share=false;try{history.replaceState(null,'',location.pathname)}catch(x){}
@@ -412,7 +413,7 @@ app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.targ
  var a=t.dataset.a;
  if(a==='back'){if(S.emp==null&&(S.tab==='fp'||S.tab==='ids'))S.tab='more';if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}if((S.tab==='dl'||S.tab==='dep')&&S.emp==null)S.tab='home';S.emp=null;S.deact=false;return render()}
  if(a==='pcam'||a==='pgal'){var fi=document.getElementById(a==='pcam'?'dcam':'dgal');fi.value='';return fi.click()}
- if(a==='vdoc'){var tx=await dget(t.dataset.id);if(!tx)return alert('الصورة مش موجودة');var im2=await decDoc(tx),ov=document.createElement('div');ov.id='ov';ov.style.cssText='position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column';ov.innerHTML='<button style="color:#fff;background:#222;border:0;padding:14px;font:inherit" id="ovx">إغلاق</button><img style="flex:1;min-height:0;object-fit:contain;width:100%">';ov.querySelector('img').src=im2;document.body.appendChild(ov);ov.querySelector('#ovx').onclick=function(){ov.remove()};return}
+ if(a==='vdoc'){var tx=await dget(t.dataset.id);if(!tx)return alert('الصورة مش موجودة. حدّث من Drive من تحت المزيد');var im2;try{im2=await decDoc(tx)}catch(x){return alert('الصورة محتاجة تحديث من Drive (المزيد > تحديث من Drive الآن)')}var ov=document.createElement('div');ov.id='ov';ov.style.cssText='position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column';ov.innerHTML='<button style="color:#fff;background:#222;border:0;padding:14px;font:inherit" id="ovx">إغلاق</button><img style="flex:1;min-height:0;object-fit:contain;width:100%">';ov.querySelector('img').src=im2;document.body.appendChild(ov);ov.querySelector('#ovx').onclick=function(){ov.remove()};return}
  if(a==='ddoc'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='تأكيد؟';return}var ee=S.data.emps[S.emp];ee.docs=ee.docs.filter(function(d){return d.id!==t.dataset.id});await ddel(t.dataset.id);await save();return render()}
  if(a==='install'&&S.ip){S.ip.prompt();S.ip=null;return render()}
  if(a==='prev'){var po=prevInfo();if(!po)return msg('مفيش نسخة سابقة');try{var pd=await open(po.t,S.pass);S.data=pd;await save();S.tab='home';S.flash='تم الرجوع للنسخة اللي قبل آخر استيراد';return render()}catch(x){return msg('تعذر: '+x.message)}}
