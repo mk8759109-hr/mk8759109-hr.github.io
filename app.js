@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='11 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='12 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -297,7 +297,7 @@ function vHome(){var d=S.data,a=alerts(),act=d.emps.filter(function(e){return !e
  h+=vDaily();
  if(d.hasCards){var rg=d.emps.filter(function(e){return e.card}).length;h+='<div class="card"><h2>بطاقات الهوية</h2><div class="row" data-a="ids"><div class="g"><div class="n">المسجل بطاقاتهم '+rg+' من '+d.emps.length+'</div><div class="s">الناقص '+(d.emps.length-rg)+'</div></div><span class="badge">عرض</span></div></div>'}
  var dc={},dk2=[];act.forEach(function(e){var k=e.dept||'بدون قسم';if(!(k in dc)){dc[k]=0;dk2.push(k)}dc[k]++});
- h+='<div class="card"><h2>عدد الموظفين في كل قسم</h2>';dk2.sort(function(x,y){return dc[y]-dc[x]}).forEach(function(k){h+='<div class="kv"><span>'+esc(k)+'</span><b>'+dc[k]+'</b></div>'});if(!dk2.length)h+='<div class="empty">مفيش موظفين</div>';h+='</div>';
+ h+='<div class="card"><h2>عدد الموظفين في كل قسم</h2><div class="kv"><span><b>الإجمالي</b></span><b>'+act.length+'</b></div>';dk2.sort(function(x,y){return dc[y]-dc[x]}).forEach(function(k){h+='<div class="kv"><span>'+esc(k)+'</span><b>'+dc[k]+'</b></div>'});if(!dk2.length)h+='<div class="empty">مفيش موظفين</div>';h+='</div>';
  var MN2=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],nw=new Date(),per=S.per||'cur',o2='',R=0,T=0;
  for(var k=0;k<12;k++){var dm=new Date(Date.UTC(nw.getFullYear(),nw.getMonth()-k,1)),v=dm.getUTCFullYear()+'-'+('0'+(dm.getUTCMonth()+1)).slice(-2);o2+='<option value="'+v+'"'+(per===v||(per==='cur'&&k===0)?' selected':'')+'>'+MN2[dm.getUTCMonth()]+' '+dm.getUTCFullYear()+'</option>'}
  o2+='<option value="all"'+(per==='all'?' selected':'')+'>كل الفترات</option>';
