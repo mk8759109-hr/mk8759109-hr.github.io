@@ -90,3 +90,4 @@ body.vipp .avc.vip::after{content:"";position:absolute;inset:0;background:linear
 .tile.soon{background:#fff6e0;border-color:#e0a030}
 
 .tile.ok{background:#e8f3ec;border-color:var(--grn)}.tile.ok b{color:var(--grn)}.tile.soon b{color:var(--amb)}
+.ch{display:inline-block;margin:2px 0 2px 8px;padding:3px 10px;border-radius:999px;background:#eef2f6;color:var(--ink,#1d3b63);cursor:pointer;font-size:13px}.ch.red{background:var(--redbg);color:var(--red)}
