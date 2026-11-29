@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='27 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='28 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -260,7 +260,7 @@ async function gSync(auto){if(S.gbusy)return;S.gbusy=true;
  finally{S.gbusy=false;if(S.data)try{await save()}catch(x){}if(S.data&&!S.rev)render()}}
 function gCard(){var g=S.data.gsync;return'<div class="card"><h2>التحديث من Google Drive</h2><div style="padding:8px 14px"><p class="note">بيقرا أحدث ملف xlsx في مجلد «النسخة الحالية» (قراءة فقط). بياناتك وباسوردك وصور البطاقات بتفضل زي ما هي.</p>'+(g?'<p class="note">آخر تحديث: '+dmy(g.at)+' - '+esc(g.name)+'</p>':'')+(S.gmsg?'<p class="note">'+esc(S.gmsg)+'</p>':'')+'<button class="btn" data-a="gsync"'+(S.gbusy?' disabled':'')+'>تحديث من Drive الآن</button></div></div>'}
 /* views */
-function shell(title,body,back){body=(S.flash?'<div class="card"><p class="note" style="margin:10px 14px">'+esc(S.flash)+'</p></div>':'')+body;return'<header class="top">'+(back?'<button data-a="back">‹ رجوع</button>':'')+'<h1>'+esc(title)+'</h1><button data-a="lock">قفل</button></header><main>'+body+'</main>'+tabs()}
+function shell(title,body,back,extra){body=(S.flash?'<div class="card"><p class="note" style="margin:10px 14px">'+esc(S.flash)+'</p></div>':'')+body;return'<header class="top">'+(back?'<button data-a="back">‹ رجوع</button>':'')+'<h1>'+esc(title)+'</h1><button data-a="lock">قفل</button></header><main>'+body+(back?'<div class="bb">'+(extra||'')+'<button class="btn sec" data-a="back">‹ رجوع</button></div>':'')+'</main>'+tabs()}
 function tabs(){var T=[['home','⌂','الرئيسية'],['emps','☰','الموظفين'],['cars','▣','السيارات'],['att','✓','الحضور'],['more','⋯','المزيد']];
  return'<nav class="tabs">'+T.map(function(t){return'<button data-tab="'+t[0]+'" class="'+(S.tab===t[0]&&!S.emp?'on':'')+'"><i>'+t[1]+'</i>'+t[2]+'</button>'}).join('')+'</nav>'}
 function alerts(){var a={e:[],c:[]};S.data.emps.forEach(function(e){if(e.inactive)return;var p=permit(e.pst,e.pdays);if(p.st==='soon'||p.st==='expired')a.e.push([e,p])});
@@ -300,11 +300,11 @@ function vDaily(){var d=S.data,days=d.days||{},ks=Object.keys(days).sort().rever
  h+='<div style="padding:0 0 8px"><button class="btn" data-a="dayadd">إدخال حضور يوم</button><button class="btn sec" data-a="dayedit">تعديل / إعادة إدخال '+dayDmy(sel)+'</button><button class="btn dng" data-a="daydel">حذف بيانات '+dayDmy(sel)+'</button></div>';return h}
 function missList(dk){var d=S.data,day=(d.days||{})[dk],seen={};((day&&day.recs)||[]).forEach(function(r){if(r.k!=null)seen[r.k]=1});var L=[];d.emps.forEach(function(e,i){if(e.inactive||seen[ekey(e)])return;L.push([e,i])});return L}
 function missText(dk){var L=missList(dk),g={},o=[];L.forEach(function(x){var k=x[0].dept||'بدون قسم';if(!g[k]){g[k]=[];o.push(k)}g[k].push(x[0])});var t='مطلوب موقف يوم '+dayDmy(dk)+' (عدد: '+L.length+')\n';o.sort().forEach(function(k){t+='\n'+k+':\n';g[k].forEach(function(e){t+='- '+e.name+(e.code?' ('+e.code+')':'')+'\n'})});return t}
-function vMiss(){var dk=S.miss,L=missList(dk),g={},o=[],h='<div class="card"><h2>لم يُسجَّل لهم موقف - '+dayDmy(dk)+' ('+L.length+')</h2><p class="note" style="margin:10px 14px">دول موظفين نشطين مفيش لهم أي حالة (حضور أو غياب أو إجازة أو راحة) في اليوم ده. ابعت لي حالة كل واحد في الشات.</p><div style="padding:0 14px 8px"><button class="btn" data-a="misscopy">نسخ القائمة</button></div>';
+function vMiss(){var dk=S.miss,L=missList(dk),g={},o=[],h='<div class="card"><h2>لم يُسجَّل لهم موقف - '+dayDmy(dk)+' ('+L.length+')</h2><p class="note" style="margin:10px 14px">دول موظفين نشطين مفيش لهم أي حالة (حضور أو غياب أو إجازة أو راحة) في اليوم ده. ابعت لي حالة كل واحد في الشات.</p>';
  L.forEach(function(x){var k=x[0].dept||'بدون قسم';if(!g[k]){g[k]=[];o.push(k)}g[k].push(x)});
  o.sort().forEach(function(k){h+='<div class="kv"><span><b>'+esc(k)+'</b></span><b>'+g[k].length+'</b></div>';g[k].forEach(function(x){h+='<div class="row" data-emp="'+x[1]+'"><div class="g"><div class="n">'+esc(x[0].name)+'</div><div class="s">'+esc(x[0].job||'')+(x[0].code?' - '+esc(x[0].code):'')+'</div></div><span class="badge">فتح</span></div>'})});
  if(!L.length)h+='<div class="empty">كل الموظفين النشطين عليهم موقف</div>';
- return shell('مواقف ناقصة ('+L.length+')',h+'</div>','x')}
+ return shell('مواقف ناقصة ('+L.length+')',h+'</div>','x','<button class="btn" data-a="misscopy">نسخ القائمة</button>')}
 function vDl(){var D=S.dl,day=(S.data.days||{})[D.d],h='',n=0,ix={};S.data.emps.forEach(function(e,i){ix[ekey(e)]=i});
  var lab={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',lv:'إجازة اعتيادي',lvb:'إجازة بدل سهر',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
  h+='<div class="card"><h2>'+esc(D.n)+' - '+dayDmy(D.d)+'</h2>';
@@ -422,7 +422,7 @@ function rpHtml(){var R=S.rp,d=S.data,f=R.from?Date.parse(R.from+'T00:00:00Z'):n
  else{var L=d.emps.filter(function(e){return e.inactive&&e.reason&&inR(e.inactiveAt)&&(R.t==='allv'||(R.t==='res')===(e.reason==='res'))}).sort(function(a,b){return a.inactiveAt-b.inactiveAt});
   H='<h1>'+(R.t==='res'?'تقرير الاستقالات':R.t==='term'?'تقرير الاستغناءات':'تقرير الاستقالات والاستغناءات')+'</h1><p>'+per+' - العدد: '+L.length+'</p>'+tb(L.map(function(e,i){return[i+1,e.name,e.code,e.dept,e.job,dmy(e.inactiveAt),e.reason==='res'?'استقالة':'استغناء']}),['م','الاسم','الكود','القسم','الوظيفة','التاريخ','النوع'])}
  return H+'<p class="small">طُبع في '+dmy(today())+'</p>'}
-function repShow(){var H=rpHtml();if(!H)return alert('اختار الموظف أو السيارة الأول');var ov=document.createElement('div');ov.id='rep';ov.style.cssText='position:fixed;inset:0;background:#fff;z-index:30;overflow:auto;padding:14px;direction:rtl';ov.innerHTML='<div class="noprint" style="display:flex;gap:8px;margin-bottom:10px"><button class="btn" id="rpp">طباعة / حفظ PDF</button><button class="btn sec" id="rpx">إغلاق</button></div><div class="rbody">'+H+'</div>';document.body.appendChild(ov);ov.querySelector('#rpx').onclick=function(){ov.remove()};ov.querySelector('#rpp').onclick=function(){window.print()}}
+function repShow(){var H=rpHtml();if(!H)return alert('اختار الموظف أو السيارة الأول');var ov=document.createElement('div');ov.id='rep';ov.style.cssText='position:fixed;inset:0;background:#fff;z-index:30;overflow:auto;padding:14px;direction:rtl';ov.innerHTML='<div class="rbody">'+H+'</div><div class="noprint" style="position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0;background:#fff"><button class="btn" id="rpp">طباعة / حفظ PDF</button><button class="btn sec" id="rpx">إغلاق</button></div>';document.body.appendChild(ov);ov.querySelector('#rpx').onclick=function(){ov.remove()};ov.querySelector('#rpp').onclick=function(){window.print()}}
 function vCars(){var h='<div class="card"><h2>تصاريح العربيات</h2>';S.data.cars.forEach(function(c){var p=permit(c.pst,c.pdays);
  h+='<div class="row"><div class="g"><div class="n">'+esc(c.plate)+'</div><div class="s">'+esc(c.type)+' '+esc(c.color)+' - '+esc(c.use)+'<br>ينتهي '+dmy(p.end)+(function(){var dn=[],nm={};S.data.emps.forEach(function(e,i){if(!e.inactive&&evh(e)===c.plate){nm[e.name]=1;dn.push('<span data-emp="'+i+'" style="color:#1b6b8a;text-decoration:underline">'+esc(e.name)+'</span>')}});if(c.dname&&!nm[c.dname])dn.push(esc(c.dname));return dn.length?'<br>السواق: '+dn.join('، '):''})()+'</div></div>'+pBadge(p)+'</div>'});
  return shell('السيارات',h+'</div>')}
@@ -446,7 +446,15 @@ function vLogin(){if(!(window.crypto&&crypto.subtle))return'<div class="login"><
  return'<div class="login"><h1>شؤون العاملين</h1>'+warnBox()+(S.share?'<p class="note">الملف المشترك جاهز. افتح بالباسورد وهيتستورد تلقائي.</p>':'')+'<p class="note">'+(has?'اكتب الباسورد لفتح البيانات':'أول مرة: اختار باسورد للتطبيق. هتحتاجه كل مرة، ومش هينفع نسترجعه.')+'</p><input type="password" id="pw" placeholder="الباسورد" autocomplete="'+(has?'current-password':'new-password')+'">'+
  (has?'':'<input type="password" id="pw2" placeholder="أعد كتابة الباسورد">')+'<div class="err" id="err"></div><button class="btn" data-a="login">'+(has?'فتح':'إنشاء')+'</button></div>'}
 function mig(){var d=S.data,ch=false;if(d&&d.days)Object.keys(d.days).forEach(function(k){(d.days[k].recs||[]).forEach(function(r){if(r.s==='lvy'){r.s='restn';ch=true}})});if(ch)save()}
-function render(){mig();var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,miss:vMiss,dl:vDl,dep:vDep,ext:vExt,rep:vRep,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;touch();loadAv()}
+var NK=null,OVD=0,OVSKIP=0,POPRM=false;
+function navSnap(){return{hrn:1,tab:S.tab,emp:S.emp,xi:S.xi,dep:S.dep,dl:S.dl,miss:S.miss,rev:!!S.rev}}
+function navSync(){if(!S.data){return}var sn=navSnap(),k=JSON.stringify(sn);if(k===NK)return;var first=NK===null;NK=k;try{if(first)history.replaceState(sn,'');else history.pushState(sn,'')}catch(x){}}
+function ovList(){var r=[];for(var i=0;i<document.body.children.length;i++){var c=document.body.children[i];if(c.tagName==='DIV'&&c.id!=='app'&&c.style&&c.style.position==='fixed')r.push(c)}return r}
+try{new MutationObserver(function(ms){ms.forEach(function(m){for(var i=0;i<m.addedNodes.length;i++){var n=m.addedNodes[i];if(n.tagName==='DIV'&&n.style&&n.style.position==='fixed'){OVD++;try{history.pushState({hrov:1},'')}catch(x){}}}
+for(var j=0;j<m.removedNodes.length;j++){var r=m.removedNodes[j];if(r.tagName==='DIV'&&r.style&&r.style.position==='fixed'){if(POPRM){POPRM=false;continue}if(OVD>0){OVD--;OVSKIP++;try{history.back()}catch(x){}}}}})}).observe(document.body,{childList:true})}catch(x){}
+window.addEventListener('popstate',function(e){if(OVSKIP>0){OVSKIP--;return}var o=ovList();if(o.length){OVD=Math.max(0,OVD-1);POPRM=true;o[o.length-1].remove();return}
+var st=e.state;if(!S.data)return;if(st&&st.hrn){S.tab=st.tab;S.emp=st.emp;S.xi=st.xi;S.dep=st.dep;S.dl=st.dl;S.miss=st.miss;if(!st.rev)S.rev=null;NK=JSON.stringify(navSnap());window.scrollTo(0,0);render()}else{S.tab='home';S.emp=null;S.xi=null;S.rev=null;NK=JSON.stringify(navSnap());render();try{history.replaceState(navSnap(),'')}catch(x){}}});function render(){mig();
+var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,miss:vMiss,dl:vDl,dep:vDep,ext:vExt,rep:vRep,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;navSync();touch();loadAv()}
 function msg(t){var m=document.getElementById('msg');if(m)m.textContent=t}
 function lock(){var ov=document.getElementById('ov');if(ov)ov.remove();S.dkey=null;S.data=null;S.pass=null;S.emp=null;S.tab='home';S.q='';render()}
 function touch(){clearTimeout(S.timer);if(S.data)S.timer=setTimeout(lock,120000)}

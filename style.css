@@ -45,3 +45,5 @@ input[type=date],textarea{width:100%;padding:12px;border:1px solid var(--line);b
 @media print{body>*:not(#rep){display:none!important}#rep{position:static!important;overflow:visible!important;padding:0!important}#rep .noprint{display:none!important}}
 
 h3.sec{margin:16px 4px 6px;font-size:15px;color:var(--pri);border-right:4px solid var(--pri);padding-right:8px}
+
+.bb{position:sticky;bottom:72px;z-index:4;background:linear-gradient(transparent,var(--bg) 30%);padding-top:14px}.bb .btn{box-shadow:0 2px 8px rgba(0,0,0,.12)}
