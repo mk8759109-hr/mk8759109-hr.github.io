@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='12 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='13 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -48,16 +48,16 @@ function norm(s){return String(s==null?'':s).replace(/\s+/g,' ').trim()}
 function rowsOf(wb,name){var ws=wb.Sheets[name];if(!ws)return[];var rg=XLSX.utils.decode_range(ws['!ref']||'A1');rg.s.r=0;rg.s.c=0;return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true,range:rg})}
 function findCol(h,txt,from){for(var i=from||0;i<h.length;i++)if(h[i]!=null&&norm(h[i]).indexOf(txt)===0)return i;return -1}
 function importBook(buf){
- var wb=XLSX.read(buf,{type:'array',sheets:['لوحة التحكم','القوة والمغادرون','الملخص','المصفوفة','الرواتب','السيارات','بطاقات_الهوية','مسوغات_التعيين']});
+ var wb=XLSX.read(buf,{type:'array',sheets:['لوحة التحكم','القوة والمغادرون','السلف','الجزاءات','التأمينات','الملخص','المصفوفة','الرواتب','السيارات','بطاقات_الهوية','مسوغات_التعيين']});
  var ctl=rowsOf(wb,'لوحة التحكم'),hr=-1,c0=-1;
  for(var i=0;i<12&&i<ctl.length;i++){var a=findCol(ctl[i],'الكود',9);if(a>=0&&findCol(ctl[i],'الاسم',9)>=0){hr=i;c0=a;break}}
  if(hr<0)throw new Error('ورقة لوحة التحكم مش بالشكل المتوقع');
  var h=ctl[hr],C={code:c0,name:findCol(h,'الاسم',c0),dept:findCol(h,'القسم',c0),job:findCol(h,'الوظيفة',c0),hire:findCol(h,'تاريخ التعيين',c0),
-  nid:findCol(h,'الرقم القومي',c0),phone:findCol(h,'رقم التليفون',c0),pst:findCol(h,'تاريخ تجديد التص',c0),pdays:findCol(h,'مدة التصريح',c0),base:findCol(h,'الراتب الأساسي',c0)};
+  nid:findCol(h,'الرقم القومي',c0),phone:findCol(h,'رقم التليفون',c0),pst:findCol(h,'تاريخ تجديد التص',c0),pdays:findCol(h,'مدة التصريح',c0),base:findCol(h,'الراتب الأساسي',c0),birth:findCol(h,'تاريخ الميلاد',c0),bplace:findCol(h,'محل الميلاد',c0),addr:findCol(h,'العنوان',c0),qual:findCol(h,'المؤهل',c0),note:findCol(h,'ملاحظات (الموظف)',c0),madv:findCol(h,'تعديل يدوي للسلفة',c0),bal:findCol(h,'الرصيد السنوي',c0)};
  var emps=[],by={};
  for(var r=hr+1;r<ctl.length;r++){var x=ctl[r],nm=norm(x[C.name]);if(!nm)break;
   var e={code:norm(x[C.code]),name:nm,dept:norm(x[C.dept]),job:norm(x[C.job]),hire:ser(x[C.hire]),nid:norm(x[C.nid]),phone:norm(x[C.phone]),
-   pst:ser(x[C.pst]),pdays:Number(x[C.pdays])||80,base:Number(x[C.base])||null,sum:null,days:null,pay:null};
+   pst:ser(x[C.pst]),pdays:Number(x[C.pdays])||80,birth:C.birth>=0?ser(x[C.birth]):null,bplace:C.bplace>=0?norm(x[C.bplace]):'',addr:C.addr>=0?norm(x[C.addr]):'',qual:C.qual>=0?norm(x[C.qual]):'',note:C.note>=0?norm(x[C.note]):'',madv:C.madv>=0&&typeof x[C.madv]==='number'?x[C.madv]:null,base:Number(x[C.base])||null,sum:null,days:null,pay:null};
   emps.push(e);by[nm]=e}
  var sm=rowsOf(wb,'الملخص'),sh=sm[0]||[],K={name:2,pres:findCol(sh,'أيام حضور'),fri:findCol(sh,'جمعة'),rest:findCol(sh,'راحة'),ann:findCol(sh,'إجازة اعتيادي'),
   abs:findCol(sh,'غياب بدون'),exc:findCol(sh,'غياب بإذن'),ded:findCol(sh,'إجمالي أيام الخص'),bal:findCol(sh,'الرصيد المتبقي')};
@@ -66,7 +66,11 @@ function importBook(buf){
  for(i=3;i<mh.length;i++)dates.push(norm(mh[i]).split(' ')[0]);
  for(i=1;i<mx.length;i++){var m=mx[i],n2=norm(m[2]);if(by[n2])by[n2].days=m.slice(3,3+dates.length).map(function(v){return norm(v)})}
  var py=rowsOf(wb,'الرواتب'),ph=py[0]||[],P={name:1,mon:findCol(ph,'الشهر'),base:findCol(ph,'الراتب الأساسي'),abs:findCol(ph,'خصم الغياب'),adv:findCol(ph,'سلفة شهرية'),ins:findCol(ph,'التأمينات'),net:findCol(ph,'الصافي')};
- for(i=1;i<py.length;i++){var q=py[i],n3=norm(q[1]);if(by[n3])by[n3].pay={mon:norm(q[P.mon]),base:q[P.base],abs:q[P.abs],adv:q[P.adv],ins:q[P.ins],net:q[P.net]}}
+ var P2={ovt:findCol(ph,'إضافي'),late:findCol(ph,'تأخير'),cadv:findCol(ph,'سلفة تراكمية'),gross:findCol(ph,'إجمالي الاستحقاقات'),ded:findCol(ph,'إجمالي الاستقطاعات'),note:findCol(ph,'ملاحظة')},bc={};emps.forEach(function(e){if(/^\d+$/.test(e.code))bc[String(Number(e.code))]=e});
+ for(i=1;i<py.length;i++){var q=py[i],n3=norm(q[1]),cq=norm(q[0]),te=(/^\d+$/.test(cq)&&bc[String(Number(cq))])||by[n3];if(te){var pr={mon:norm(q[P.mon]),base:q[P.base],abs:q[P.abs],adv:q[P.adv],ins:q[P.ins],net:q[P.net],ovt:q[P2.ovt],late:q[P2.late],cadv:q[P2.cadv],gross:q[P2.gross],ded:q[P2.ded],note:norm(q[P2.note])};(te.pays=te.pays||[]).push(pr);if(!te.pay||pr.mon>=te.pay.mon)te.pay=pr}}
+ var ad=rowsOf(wb,'السلف');for(i=1;i<ad.length;i++){var ar=ad[i],ac=norm(ar[0]);if(!/^\d+$/.test(ac)||!bc[String(Number(ac))])continue;(bc[String(Number(ac))].advs=bc[String(Number(ac))].advs||[]).push({t:norm(ar[2]),d:ser(ar[3]),a:ar[4],k:norm(ar[5]),st:norm(ar[7]),n:norm(ar[8])})}
+ var pn=rowsOf(wb,'الجزاءات');for(i=3;i<pn.length;i++){var pr2=pn[i],pc=norm(pr2[1]);if(!/^\d+$/.test(pc)||!bc[String(Number(pc))])continue;(bc[String(Number(pc))].pens=bc[String(Number(pc))].pens||[]).push({d:ser(pr2[3]),n:pr2[4],r:norm(pr2[5])})}
+ var ins=rowsOf(wb,'التأمينات');for(i=1;i<ins.length;i++){var ir=ins[i],ic=norm(ir[7]);if(!/^\d+$/.test(ic)||!bc[String(Number(ic))])continue;bc[String(Number(ic))].ins={no:norm(ir[2]),job:norm(ir[5]),st:norm(ir[6])}}
  var cr=rowsOf(wb,'السيارات'),ch=cr[0]||[],Q={plate:findCol(ch,'رقم السيارة'),type:findCol(ch,'النوع'),color:findCol(ch,'اللون'),use:findCol(ch,'الاستخدام'),gate:findCol(ch,'رقم البوابة'),pst:findCol(ch,'تاريخ تجديد'),pdays:findCol(ch,'مدة التصريح')},cars=[];
  for(i=1;i<cr.length;i++){var cx=cr[i];if(!norm(cx[Q.plate]))continue;cars.push({plate:norm(cx[Q.plate]),type:norm(cx[Q.type]),color:norm(cx[Q.color]),use:norm(cx[Q.use]),gate:norm(cx[Q.gate]),pst:ser(cx[Q.pst]),pdays:Number(cx[Q.pdays])||80})}
  var cd=rowsOf(wb,'بطاقات_الهوية'),ch2=-1,CC={};
@@ -316,7 +320,7 @@ function listEmps(){var q=S.q.trim(),o='';S.data.emps.forEach(function(e,i){if(e
  o+='<div class="row" data-emp="'+i+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">'+esc(e.job)+(e.dept?' - '+esc(e.dept):'')+'</div></div>'+pBadge(p)+'</div>'});
  return o||'<div class="empty">لا توجد نتائج</div>'}
 function kv(k,v){return'<div class="kv"><span>'+k+'</span><b>'+esc(v==null||v===''?'-':v)+'</b></div>'}
-function vEmp(){var e=S.data.emps[S.emp],p=permit(e.pst,e.pdays),s=e.sum||{},h=(e.inactive?'<div class="card"><div class="kv"><span>الحالة</span><span class="badge red">غير نشط - في الأرشيف'+(e.inactiveAt?' من '+dmy(e.inactiveAt):'')+(e.reason?' - '+(e.reason==='res'?'استقالة':'استغناء'):'')+'</span></div></div>':'')+'<div class="card"><h2>بيانات الموظف</h2>'+kv('الكود',e.code)+kv('الوظيفة',e.job)+kv('القسم',e.dept)+kv('تاريخ التعيين',dmy(e.hire))+kv('التليفون',e.phone)+'</div>';
+function vEmp(){var e=S.data.emps[S.emp],p=permit(e.pst,e.pdays),s=e.sum||{},h=(e.inactive?'<div class="card"><div class="kv"><span>الحالة</span><span class="badge red">غير نشط - في الأرشيف'+(e.inactiveAt?' من '+dmy(e.inactiveAt):'')+(e.reason?' - '+(e.reason==='res'?'استقالة':'استغناء'):'')+'</span></div></div>':'')+'<div class="card"><h2>بيانات الموظف</h2>'+kv('الكود',e.code)+kv('الوظيفة',e.job)+kv('القسم',e.dept)+kv('تاريخ التعيين',dmy(e.hire))+kv('التليفون',e.phone)+kv('الرقم القومي',e.nid)+kv('تاريخ الميلاد',dmy(e.birth))+kv('محل الميلاد',e.bplace)+kv('العنوان',e.addr)+kv('المؤهل',e.qual)+(e.pay&&e.pay.base!=null?kv('الراتب الأساسي',fmt(e.pay.base)):'')+(e.note?kv('ملاحظات',e.note):'')+'</div>';
  h+='<div class="card"><h2>التصريح</h2>'+kv('تاريخ الاستلام',dmy(e.pst))+kv('المدة (يوم)',e.pdays)+kv('تاريخ الانتهاء',dmy(p.end))+'<div class="kv"><span>الحالة</span>'+pBadge(p)+'</div></div>';
  h+='<div class="card"><h2>ملخص الفترة</h2>'+kv('أيام الحضور',s.pres)+kv('إجازة اعتيادي',s.ann)+kv('غياب بدون إذن',s.abs)+kv('أيام الخصم',s.ded)+kv('رصيد الإجازات',s.bal)+'</div>';
  if(e.days){h+='<div class="card"><h2>أيام الفترة</h2><div class="strip">'+e.days.map(function(v,i){var c=v.indexOf('غياب')===0?'x':(v.indexOf('حضور')===0?'':(v.indexOf('راحة')===0||v.indexOf('جمعة')===0?'r':'l'));
@@ -325,6 +329,11 @@ function vEmp(){var e=S.data.emps[S.emp],p=permit(e.pst,e.pdays),s=e.sum||{},h=(
  if(e.pay){var y=e.pay,mm=/^(\d{4})-(\d{2})/.exec(y.mon||''),ml=mm?MN[+mm[2]-1]+' '+mm[1]:esc(y.mon);
   h+='<div class="card"><h2>المرتب - '+ml+'</h2><div class="note" style="margin:8px 14px">مرجع فقط، مش مرتب الشهر الحالي</div>'+kv('الأساسي',fmt(y.base))+kv('خصم الغياب',fmt(y.abs))+kv('سلفة',fmt(y.adv))+kv('تأمينات',fmt(y.ins))+kv('الصافي',fmt(y.net))+'</div>'}
  else h+='<div class="card"><h2>المرتب</h2><div class="kv"><span>مرتب الشهر السابق</span><b>غير متاح</b></div></div>';
+ if(e.pays&&e.pays.length>1)h+=e.pays.filter(function(y){return y!==e.pay}).map(function(y){return'<div class="card"><h2>المرتب - '+esc(y.mon)+'</h2>'+kv('الأساسي',fmt(y.base))+kv('صافي',fmt(y.net))+'</div>'}).join('');
+ if(e.pay){var y2=e.pay;h+='<div class="card"><h2>تفاصيل المرتب (باقي الخانات)</h2>'+kv('إضافي',fmt(y2.ovt))+kv('تأخير',fmt(y2.late))+kv('سلفة تراكمية',fmt(y2.cadv))+kv('إجمالي الاستحقاقات',fmt(y2.gross))+kv('إجمالي الاستقطاعات',fmt(y2.ded))+(y2.note?kv('ملاحظة',y2.note):'')+'</div>'}
+ if(e.advs&&e.advs.length)h+='<div class="card"><h2>السلف ('+e.advs.length+')</h2>'+e.advs.map(function(v){return'<div class="row"><div class="g"><div class="n">'+esc(v.t||'سلفة')+' - '+fmt(v.a)+'</div><div class="s">'+esc(v.k)+' - '+esc(v.st)+(v.d?' - '+dmy(v.d):'')+(v.n?' - '+esc(v.n):'')+'</div></div></div>'}).join('')+'</div>';
+ if(e.pens&&e.pens.length)h+='<div class="card"><h2>الجزاءات ('+e.pens.length+')</h2>'+e.pens.map(function(v){return'<div class="row"><div class="g"><div class="n">'+esc(v.n)+' يوم'+(v.d?' - '+dmy(v.d):'')+'</div><div class="s">'+esc(v.r)+'</div></div></div>'}).join('')+'</div>';
+ if(e.ins)h+='<div class="card"><h2>التأمينات</h2>'+kv('الرقم التأميني',e.ins.no)+kv('الوظيفة بالتأمينات',e.ins.job)+kv('الحالة',e.ins.st)+'</div>';
  h+=empIdCard(e);var dl2=e.docs||[];h+='<div class="card"><h2>صور المسوغات المصورة ('+dl2.length+')</h2>'+dl2.map(function(d,i){return'<div class="row"><div class="g"><div class="n">مستند '+(i+1)+'</div><div class="s">'+dmy(d.at)+'</div></div><button class="badge" data-a="vdoc" data-id="'+d.id+'">عرض</button><button class="badge red" data-a="ddoc" data-id="'+d.id+'">حذف</button></div>'}).join('')+(dl2.length?'':'<div class="empty">مفيش صور</div>')+'<div style="padding:8px 14px">'+(dl2.length>=12?'<p class="note">وصلت للحد الأقصى (12 صورة)</p>':'<button class="btn" data-a="pcam">تصوير بالكاميرا</button><button class="btn sec" data-a="pgal">اختيار من المعرض</button>')+'<input type="file" id="dcam" accept="image/*" capture="environment" hidden><input type="file" id="dgal" accept="image/*" multiple hidden><div id="dmsg" class="note"></div></div></div>';
  h+='<div class="card" style="padding:8px 14px"><div class="kv"><span>الحالة</span><b>'+(e.inactive?'غير نشط':'نشط')+'</b></div>'+(e.inactive?'<button class="btn" data-a="toggle">تفعيل الموظف (استرجاع من الأرشيف)</button>':(S.deact?'<select id="rs"><option value="res">استقالة</option><option value="term">استغناء</option></select><input type="date" id="dt" value="'+iso(today())+'"><button class="btn dng" data-a="toggle">تأكيد النقل للأرشيف</button><button class="btn sec" data-a="cancel">إلغاء</button>':'<button class="btn dng" data-a="deact">تحويل لغير نشط (نقل للأرشيف)</button>'))+'</div>';
  return shell(e.name,'<button class="back" data-a="back">‹ رجوع للقائمة</button>'+h,true)}
