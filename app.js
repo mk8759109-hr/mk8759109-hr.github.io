@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='13 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='14 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -290,11 +290,17 @@ function vDaily(){var d=S.data,days=d.days||{},ks=Object.keys(days).sort().rever
  if(!days[want])return h+inp+'<div class="card"><div class="empty">مفيش حضور متسجل ليوم '+dayDmy(want)+'</div></div><div style="padding:0 0 8px"><button class="btn" data-a="dayadd">إدخال حضور يوم</button></div>';
  var sel=want,g=dayAgg(days[sel]),A=g.A;
  h+=inp;
- h+='<div class="tiles"><div class="tile"><b>'+A.pres+'</b><span>حضور</span></div><div class="tile'+(nabs(A)?' alert':'')+'"><b>'+nabs(A)+'</b><span>غياب</span></div><div class="tile"><b>'+nlv(A)+'</b><span>إجازات</span></div><div class="tile"><b>'+nrest(A)+'</b><span>راحات</span></div></div>';
- h+='<div class="card"><h2>تفصيل '+dayDmy(sel)+'</h2>'+kv('غياب بدون إذن',A.abs)+kv('غياب بإذن',A.absx)+kv('إجازة',A.lv)+kv('إجازة بدل',A.lvb)+kv('إجازة بيات',A.lvy)+kv('إجازة جواز',A.lvj)+kv('راحة',A.rest)+kv('راحة مبيت',A.restn)+kv('إجمالي المسجلين',A.tot)+'</div>';
+ h+='<div class="tiles"><div class="tile" data-dl="pres" data-dd="'+sel+'" data-dn="حضور"><b>'+A.pres+'</b><span>حضور</span></div><div class="tile'+(nabs(A)?' alert':'')+'" data-dl="abs,absx" data-dd="'+sel+'" data-dn="غياب"><b>'+nabs(A)+'</b><span>غياب</span></div><div class="tile" data-dl="lv,lvb,lvy,lvj" data-dd="'+sel+'" data-dn="إجازات"><b>'+nlv(A)+'</b><span>إجازات</span></div><div class="tile" data-dl="rest,restn" data-dd="'+sel+'" data-dn="راحات"><b>'+nrest(A)+'</b><span>راحات</span></div></div>';
+ h+='<div class="card"><h2>تفصيل '+dayDmy(sel)+'</h2>'+kvd('غياب بدون إذن','abs',A.abs,sel)+kvd('غياب بإذن','absx',A.absx,sel)+kvd('إجازة','lv',A.lv,sel)+kvd('إجازة بدل','lvb',A.lvb,sel)+kvd('إجازة بيات','lvy',A.lvy,sel)+kvd('إجازة جواز','lvj',A.lvj,sel)+kvd('راحة','rest',A.rest,sel)+kvd('راحة مبيت','restn',A.restn,sel)+kvd('إجمالي المسجلين','pres,abs,absx,lv,lvb,lvy,lvj,rest,restn',A.tot,sel)+'</div>';
  h+='<div class="card"><h2>الأقسام</h2>'+g.order.map(function(k){return'<div class="row"><div class="g"><div class="n">'+esc(k)+'</div><div class="s">'+cell(g.D[k])+'</div></div></div>'}).join('')+'</div>';
  h+='<div class="card"><h2>آخر الأيام</h2>'+ks.slice(0,14).map(function(k){var a=dayAgg(days[k]).A;return'<div class="row" data-day="'+k+'"><div class="g"><div class="n">'+dayDmy(k)+'</div><div class="s">'+cell(a)+'</div></div></div>'}).join('')+'</div>';
  h+='<div style="padding:0 0 8px"><button class="btn" data-a="dayadd">إدخال حضور يوم</button><button class="btn sec" data-a="dayedit">تعديل / إعادة إدخال '+dayDmy(sel)+'</button><button class="btn dng" data-a="daydel">حذف بيانات '+dayDmy(sel)+'</button></div>';return h}
+function vDl(){var D=S.dl,day=(S.data.days||{})[D.d],h='',n=0,ix={};S.data.emps.forEach(function(e,i){ix[ekey(e)]=i});
+ var lab={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل',lvy:'إجازة بيات',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
+ h+='<div class="card"><h2>'+esc(D.n)+' - '+dayDmy(D.d)+'</h2>';
+ ((day&&day.recs)||[]).forEach(function(r){if(D.s.indexOf(r.s)<0)return;n++;var i=r.k!=null?ix[r.k]:undefined;h+='<div class="row"'+(i!=null?' data-emp="'+i+'"':'')+'><div class="g"><div class="n">'+esc(r.n)+'</div><div class="s">'+esc(r.d||'')+(D.s.length>1?' - '+esc(lab[r.s]||''):'')+(i==null?' - مش مربوط بملف موظف':'')+'</div></div>'+(i!=null?'<span class="badge">فتح</span>':'')+'</div>'});
+ if(!n)h+='<div class="empty">مفيش أسماء</div>';
+ return shell(D.n+' ('+n+')',h+'</div>','x')}
 function vHome(){var d=S.data,a=alerts(),act=d.emps.filter(function(e){return !e.inactive}),ded=act.reduce(function(s,e){return s+(e.sum&&e.sum.ded||0)},0),
  h='<div class="tiles"><div class="tile"><b>'+act.length+'</b><span>موظف</span></div><div class="tile"><b>'+ded+'</b><span>أيام خصم الفترة</span></div>'+
  '<div class="tile'+(a.e.length?' alert':'')+'"><b>'+a.e.length+'</b><span>تصاريح موظفين قاربت تنتهي</span></div><div class="tile'+(a.c.length?' alert':'')+'"><b>'+a.c.length+'</b><span>تصاريح عربيات قاربت تنتهي</span></div></div>';
@@ -319,6 +325,7 @@ function vEmps(){var q=S.q,d=S.data,h='<input type="search" id="q" placeholder="
 function listEmps(){var q=S.q.trim(),o='';S.data.emps.forEach(function(e,i){if(e.inactive||q&&(e.name+e.code).indexOf(q)<0)return;var p=permit(e.pst,e.pdays);
  o+='<div class="row" data-emp="'+i+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">'+esc(e.job)+(e.dept?' - '+esc(e.dept):'')+'</div></div>'+pBadge(p)+'</div>'});
  return o||'<div class="empty">لا توجد نتائج</div>'}
+function kvd(k,st,v,d){return'<div class="kv" data-dl="'+st+'" data-dd="'+d+'" data-dn="'+k+'" style="cursor:pointer"><span>'+k+'</span><b>'+esc(v==null||v===''?'-':v)+' ‹</b></div>'}
 function kv(k,v){return'<div class="kv"><span>'+k+'</span><b>'+esc(v==null||v===''?'-':v)+'</b></div>'}
 function vEmp(){var e=S.data.emps[S.emp],p=permit(e.pst,e.pdays),s=e.sum||{},h=(e.inactive?'<div class="card"><div class="kv"><span>الحالة</span><span class="badge red">غير نشط - في الأرشيف'+(e.inactiveAt?' من '+dmy(e.inactiveAt):'')+(e.reason?' - '+(e.reason==='res'?'استقالة':'استغناء'):'')+'</span></div></div>':'')+'<div class="card"><h2>بيانات الموظف</h2>'+kv('الكود',e.code)+kv('الوظيفة',e.job)+kv('القسم',e.dept)+kv('تاريخ التعيين',dmy(e.hire))+kv('التليفون',e.phone)+kv('الرقم القومي',e.nid)+kv('تاريخ الميلاد',dmy(e.birth))+kv('محل الميلاد',e.bplace)+kv('العنوان',e.addr)+kv('المؤهل',e.qual)+(e.pay&&e.pay.base!=null?kv('الراتب الأساسي',fmt(e.pay.base)):'')+(e.note?kv('ملاحظات',e.note):'')+'</div>';
  h+='<div class="card"><h2>التصريح</h2>'+kv('تاريخ الاستلام',dmy(e.pst))+kv('المدة (يوم)',e.pdays)+kv('تاريخ الانتهاء',dmy(p.end))+'<div class="kv"><span>الحالة</span>'+pBadge(p)+'</div></div>';
@@ -352,7 +359,7 @@ function warnBox(){var w='';if(S.nostore)w+='المتصفح مش بيحفظ بي
 function vLogin(){if(!(window.crypto&&crypto.subtle))return'<div class="login"><h1>شؤون العاملين</h1><p class="note">المتصفح ده مش بيدعم التشفير في الوضع ده. افتح الملف من تطبيق الملفات بمتصفح Chrome، أو من الرابط على الإنترنت.</p></div>';var has=!!lget();
  return'<div class="login"><h1>شؤون العاملين</h1>'+warnBox()+(S.share?'<p class="note">الملف المشترك جاهز. افتح بالباسورد وهيتستورد تلقائي.</p>':'')+'<p class="note">'+(has?'اكتب الباسورد لفتح البيانات':'أول مرة: اختار باسورد للتطبيق. هتحتاجه كل مرة، ومش هينفع نسترجعه.')+'</p><input type="password" id="pw" placeholder="الباسورد" autocomplete="'+(has?'current-password':'new-password')+'">'+
  (has?'':'<input type="password" id="pw2" placeholder="أعد كتابة الباسورد">')+'<div class="err" id="err"></div><button class="btn" data-a="login">'+(has?'فتح':'إنشاء')+'</button></div>'}
-function render(){var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;touch()}
+function render(){var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,dl:vDl,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;touch()}
 function msg(t){var m=document.getElementById('msg');if(m)m.textContent=t}
 function lock(){var ov=document.getElementById('ov');if(ov)ov.remove();S.dkey=null;S.data=null;S.pass=null;S.emp=null;S.tab='home';S.q='';render()}
 function touch(){clearTimeout(S.timer);if(S.data)S.timer=setTimeout(lock,120000)}
@@ -381,12 +388,13 @@ app.addEventListener('change',async function(e){var tg=e.target;if(tg.id==='dsel
  if(ok){await save();render()}return}
  if(e.target.id==='per'){S.per=e.target.value;render()}});
 app.addEventListener('input',function(e){if(e.target.id==='dtx')S.dtext=e.target.value;if(e.target.id==='q'){S.q=e.target.value;document.getElementById('list').innerHTML=listEmps()}touch()});
-app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.target.closest('[data-tab],[data-emp],[data-a],[data-day]');if(!t)return;
+app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.target.closest('[data-tab],[data-emp],[data-a],[data-day],[data-dl]');if(!t)return;
+ if(t.dataset.dl){S.dl={s:t.dataset.dl.split(','),d:t.dataset.dd,n:t.dataset.dn};S.tab='dl';S.emp=null;window.scrollTo(0,0);return render()}
  if(t.dataset.tab){S.tab=t.dataset.tab;S.emp=null;S.rev=null;return render()}
  if(t.dataset.day){S.hday=t.dataset.day;return render()}
  if(t.dataset.emp!=null){S.emp=+t.dataset.emp;S.deact=false;return render()}
  var a=t.dataset.a;
- if(a==='back'){if(S.emp==null&&(S.tab==='fp'||S.tab==='ids'))S.tab='more';if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}S.emp=null;S.deact=false;return render()}
+ if(a==='back'){if(S.emp==null&&(S.tab==='fp'||S.tab==='ids'))S.tab='more';if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}if(S.tab==='dl'&&S.emp==null)S.tab='home';S.emp=null;S.deact=false;return render()}
  if(a==='pcam'||a==='pgal'){var fi=document.getElementById(a==='pcam'?'dcam':'dgal');fi.value='';return fi.click()}
  if(a==='vdoc'){var tx=await dget(t.dataset.id);if(!tx)return alert('الصورة مش موجودة');var im2=await decDoc(tx),ov=document.createElement('div');ov.id='ov';ov.style.cssText='position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column';ov.innerHTML='<button style="color:#fff;background:#222;border:0;padding:14px;font:inherit" id="ovx">إغلاق</button><img style="flex:1;min-height:0;object-fit:contain;width:100%">';ov.querySelector('img').src=im2;document.body.appendChild(ov);ov.querySelector('#ovx').onclick=function(){ov.remove()};return}
  if(a==='ddoc'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='تأكيد؟';return}var ee=S.data.emps[S.emp];ee.docs=ee.docs.filter(function(d){return d.id!==t.dataset.id});await ddel(t.dataset.id);await save();return render()}
