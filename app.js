@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='47 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='48 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -232,7 +232,7 @@ function empIdCard(e){var c=e.card,h='<div class="card"><h2>بطاقة الهو�
  if(e.cimg&&(e.cimg.f||e.cimg.b))h+='<div style="padding:8px 14px">'+(e.cimg.f?'<button class="btn" data-a="vdoc" data-id="'+e.cimg.f+'">عرض وش البطاقة</button>':'')+(e.cimg.b?'<button class="btn sec" data-a="vdoc" data-id="'+e.cimg.b+'">عرض ضهر البطاقة</button>':'')+'</div>';
  else if(c)h+='<div class="note" style="margin:8px 14px">صور البطاقة مش موجودة في التطبيق (تتحمل مع استيراد ملف الإكسل).</div>';
  h+='</div>';
- var nm=S.data.docNames||[];if(e.ck&&nm.length){var n=ckCount(e);h+='<div class="card"><h2>مسوغات التعيين: مستلم '+n+' من '+nm.length+'</h2>'+nm.map(function(x,q){var v=e.ck[q]&&e.ck[q].indexOf('✓')===0;return'<div class="kv"><span>'+esc(x)+'</span>'+(v?'<span class="badge"'+(/البطاقة/.test(x)&&e.cimg&&e.cimg.f?' data-a="vdoc" data-id="'+e.cimg.f+'" style="cursor:pointer"':'')+'>'+esc(e.ck[q])+'</span>':'<span class="badge amb">ناقص</span>')+'</div>'}).join('')+'</div>'}
+ var nm=S.data.docNames||[];if(e.ck&&nm.length){var n=ckCount(e);h+='<div class="card"><h2>مسوغات التعيين: مستلم '+n+' من '+nm.length+'</h2>'+nm.map(function(x,q){var v=e.ck[q]&&e.ck[q].indexOf('✓')===0;return'<div class="kv"><span>'+esc(x)+'</span>'+(v?'<span class="badge"'+(/البطاقة/.test(x)&&e.cimg&&e.cimg.f?' data-a="vdoc" data-id="'+e.cimg.f+'" style="cursor:pointer"':'')+'>'+esc(e.ck[q])+'</span>':'<span class="badge amb">ناقص</span>')+'</div>'}).join('')+'<div style="padding:8px 14px"><button class="btn" data-a="dpdf">طباعة المسوغات كاملة PDF (مع الصور)</button></div></div>'}
  return h}
 
 /* Google Drive sync (read-only): newest xlsx in the folder */
@@ -555,6 +555,11 @@ function sigProc(u,cb,onerr){var im=new Image();im.onload=function(){var w=Math.
 var SIGID='1nxrOcQTG1Z1hvoSaFlbNsVNsM5-pwcge';
 async function sigAuto(cb){try{var tok;try{tok=await gToken(true)}catch(x){tok=await gToken(false)}var buf,ps='&supportsAllDrives=true';try{buf=await gApi('files/'+SIGID+'?alt=media'+ps,tok,true)}catch(x){if(x.message==='auth')throw x;var q=await gApi('files?q='+encodeURIComponent("name contains 'توقيع' and mimeType contains 'image/' and trashed=false")+'&orderBy=modifiedTime%20desc&pageSize=5&fields='+encodeURIComponent('files(id)')+ps+'&includeItemsFromAllDrives=true',tok);if(!q.files||!q.files.length)throw x;buf=await gApi('files/'+q.files[0].id+'?alt=media'+ps,tok,true)}
  var u=URL.createObjectURL(new Blob([buf],{type:'image/png'}));sigProc(u,cb,function(){sigPick(cb)})}catch(e){sigPick(cb)}}
+async function docsPdf(e){var ids=[],nm=S.data.docNames||[],i;if(e.cimg&&e.cimg.f)ids.push(['وش البطاقة',e.cimg.f]);if(e.cimg&&e.cimg.b)ids.push(['ضهر البطاقة',e.cimg.b]);(e.docs||[]).forEach(function(d,k){ids.push(['مستند '+(k+1),d.id])});
+ var im=[],miss=0;for(i=0;i<ids.length;i++){try{var tx=await dget(ids[i][1]);if(!tx)throw 0;im.push([ids[i][0],await decDoc(tx)])}catch(x){miss++}}
+ var rows=nm.map(function(x,q){var v=e.ck&&e.ck[q]&&e.ck[q].indexOf('✓')===0;return'<tr><td>'+esc(x)+'</td><td>'+(v?'مستلم':'ناقص')+'</td></tr>'}).join('');
+ var H='<h1>مسوغات التعيين</h1><h2>'+esc(e.name)+(e.code?' - كود '+esc(e.code):'')+'</h2>'+(e.job?'<p>'+esc(e.job)+'</p>':'')+(rows?'<table><tr><th>المستند</th><th>الحالة</th></tr>'+rows+'</table>':'')+im.map(function(x){return'<div style="page-break-before:always;text-align:center"><h3>'+esc(x[0])+'</h3><img alt="" src="'+x[1]+'" style="max-width:100%;max-height:230mm;object-fit:contain"></div>'}).join('')+(miss?'<p class="small">'+miss+' صورة مش متاحة على الموبايل (حدّث من Drive)</p>':'')+(!im.length?'<p class="small">مفيش صور مسوغات محفوظة للموظف ده</p>':'')+'<p class="small">طُبع في '+dmy(today())+'</p>';
+ repShow(H)}
 function repShow(H0){var H=H0||rpHtml();if(!H)return alert('اختار الموظف أو السيارة أو القسم الأول، وعلّم جزء واحد على الأقل');var ov=document.createElement('div');ov.id='rep';ov.style.cssText='position:fixed;inset:0;background:#fff;z-index:30;overflow:auto;padding:14px;direction:rtl';ov.innerHTML='<div class="rbody">'+H+'</div><div class="noprint" style="position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0;background:#fff"><button class="btn" id="rpg">اعتماد بالتوقيع</button><button class="btn" id="rpp">طباعة / حفظ PDF</button><button class="btn sec" id="rpx">إغلاق</button></div>';document.body.appendChild(ov);ov.querySelector('#rpx').onclick=function(){ov.remove()};ov.querySelector('#rpg').onclick=function(){var bd=ov.querySelector('.rbody'),ex=bd.querySelector('.sgn'),b=this;if(ex){ex.remove();b.textContent='اعتماد بالتوقيع';return}if(!S.data.sig)return sigAuto(function(){b.click()});var d=document.createElement('div');d.className='sgn';d.style.cssText='margin-top:28px;text-align:left;direction:rtl;page-break-inside:avoid';d.innerHTML='<div style="display:inline-block;text-align:center;min-width:200px"><div style="font-weight:700">اعتماد مدير الموارد البشرية</div><img src="'+S.data.sig+'" style="max-width:200px;max-height:110px;display:block;margin:6px auto"><div style="border-top:1px solid #333;padding-top:4px;font-size:13px">'+new Date().toLocaleDateString('en-GB')+'</div></div>';bd.appendChild(d);b.textContent='إلغاء التوقيع'};ov.querySelector('#rpp').onclick=function(){window.print()}}
 function vCars(){var h='<div class="card"><h2>تصاريح العربيات</h2>';S.data.cars.forEach(function(c){var p=permit(c.pst,c.pdays);
  h+='<div class="row"><div class="g"><div class="n">'+esc(c.plate)+'</div><div class="s">'+esc(c.type)+' '+esc(c.color)+' - '+esc(c.use)+'<br>ينتهي '+dmy(p.end)+(function(){var dn=[],nm={};S.data.emps.forEach(function(e,i){if(!e.inactive&&evh(e)===c.plate){nm[e.name]=1;dn.push('<span data-emp="'+i+'" style="color:#1b6b8a;text-decoration:underline">'+esc(e.name)+'</span>')}});if(c.dname&&!nm[c.dname])dn.push(esc(c.dname));return dn.length?'<br>السواق: '+dn.join('، '):''})()+'</div></div>'+pBadge(p)+'<button class="badge" data-a="cexp" data-plate="'+esc(c.plate)+'">PDF</button></div>'});
@@ -681,7 +686,7 @@ app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.targ
  if(a==='phf'){S.phf=t.dataset.v;return render()}
  if(a==='phcopy'){var tx2=phText(S.phf||'with');try{await navigator.clipboard.writeText(tx2);alert('تم النسخ')}catch(z){window.prompt('انسخ القائمة',tx2)}return}
  if(a==='phpdf'){S.rp={t:'ph',phf:S.phf||'with',from:'',to:''};return repShow()}
- if(a==='eall'){var al0={};SECS.forEach(function(x){al0[x[0]]=1});S.rp={t:'emp',emp:S.emp,from:'',to:'',sec:al0};return repShow()}
+ if(a==='dpdf'){return docsPdf(S.data.emps[S.emp])}if(a==='eall'){var al0={};SECS.forEach(function(x){al0[x[0]]=1});S.rp={t:'emp',emp:S.emp,from:'',to:'',sec:al0};return repShow()}
  if(a==='pexp'){var ps={};t.dataset.s.split(',').forEach(function(k){ps[k]=1});S.rp={t:'emp',emp:S.emp,from:'',to:'',sec:ps};return repShow()}
  if(a==='xexp'){S.rp={t:'ext',xi:S.xi,from:'',to:''};return repShow()}
  if(a==='cexp'){S.rp={t:'car',car:t.dataset.plate,from:'',to:''};return repShow()}
