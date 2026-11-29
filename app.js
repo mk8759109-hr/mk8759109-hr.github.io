@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='69 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='70 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -637,7 +637,7 @@ var WROOT='1di2TZm866HgZ49WOarZ3MtpRiccDwmOO',WFLD='application/vnd.google-apps.
 function wkMark(id){try{var o=JSON.parse(localStorage.getItem('hr.wkc')||'{}');o[id]=1;localStorage.setItem('hr.wkc',JSON.stringify(o));S.wkc=o}catch(x){}}
 async function wkLoad(){try{S.wkc=JSON.parse(localStorage.getItem('hr.wkc')||'{}')}catch(x){}if(S.wk)return S.wk;try{var tx=await dget('wk:tree');if(tx)S.wk=JSON.parse(await decDoc(tx))}catch(x){}return S.wk||null}
 async function wkSync(tok){var items={},q=[WROOT],base='&supportsAllDrives=true&includeItemsFromAllDrives=true',n=0;
- while(q.length&&n<60){var fid=q.shift();n++;var pt='';do{var r=await gApi('files?q='+encodeURIComponent("'"+fid+"' in parents and trashed=false")+'&pageSize=1000&fields='+encodeURIComponent('nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)')+base+(pt?'&pageToken='+encodeURIComponent(pt):''),tok);pt=r.nextPageToken||'';(r.files||[]).forEach(function(f){items[f.id]={n:f.name,t:f.mimeType,s:+f.size||0,m:f.modifiedTime,l:f.webViewLink||'',p:fid};if(f.mimeType===WFLD)q.push(f.id)})}while(pt)}
+ while(q.length&&n<60){var ch=q.splice(0,12);n++;var pt='',cond=ch.map(function(x){return"'"+x+"' in parents"}).join(' or ');do{var r=await gApi('files?q='+encodeURIComponent('('+cond+') and trashed=false')+'&pageSize=1000&fields='+encodeURIComponent('nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink,parents)')+base+(pt?'&pageToken='+encodeURIComponent(pt):''),tok);pt=r.nextPageToken||'';(r.files||[]).forEach(function(f){var pp=(f.parents||[]).filter(function(x){return ch.indexOf(x)>=0})[0];if(!pp)return;items[f.id]={n:f.name,t:f.mimeType,s:+f.size||0,m:f.modifiedTime,l:f.webViewLink||'',p:pp};if(f.mimeType===WFLD)q.push(f.id)})}while(pt)}
  var tr={at:Date.now(),items:items};S.wk=tr;await dput('wk:tree',await encDoc(JSON.stringify(tr)));return tr}
 async function wkRefresh(){if(S.wkbusy)return;S.wkbusy=true;S.wkmsg='جاري التحديث من Drive...';render();
  try{var tok=gCached()||await gToken(false);await wkSync(tok);S.wkmsg='اتحدّثت القايمة'}catch(x){S.wkmsg=x.message==='auth'?'تسجيل الدخول لجوجل ما تمش أو اتلغى':'تعذر التحديث: '+x.message}
@@ -653,7 +653,7 @@ function vWk(){var h='',tr=S.wk,cur=S.wkf&&tr&&tr.items[S.wkf]?S.wkf:WROOT,title
  h+='<div class="card"><h2>'+esc(title)+'</h2>';
  if(!K.length)h+='<div class="empty">المجلد فاضي</div>';
  K.forEach(function(k){var f=tr.items[k];if(f.t===WFLD){h+='<div class="row" data-wkf="'+esc(k)+'" style="cursor:pointer"><div class="g"><div class="n">'+esc(f.n)+'</div><div class="s">مجلد - '+wkTot(k)+' عنصر</div></div><span class="badge">فتح ‹</span></div>'}
-  else h+='<div class="row" data-wko="'+esc(k)+'" style="cursor:pointer"><div class="g"><div class="n">'+esc(f.n)+'</div><div class="s">'+wkTy(f.t)+' - '+wkSz(f.s)+' - '+dmy(Date.parse(f.m))+'</div></div><span class="badge">'+(S.wkc&&S.wkc[k]?'✓ على الموبايل':'فتح')+'</span></div>'});
+  else h+='<div class="row" data-wko="'+esc(k)+'" style="cursor:pointer"><div class="g"><div class="n">'+esc(f.n)+'</div><div class="s">'+wkTy(f.t)+' - '+wkSz(f.s)+(f.m&&isFinite(Date.parse(f.m))?' - '+dmy(Date.parse(f.m)):'')+'</div></div><span class="badge">'+(S.wkc&&S.wkc[k]?'✓ على الموبايل':'فتح')+'</span></div>'});
  h+='</div><p class="note" style="margin:8px 14px">آخر تحديث للقايمة: '+dmy(tr.at)+'. اللي بتفتحه بيتحفظ على الموبايل وتشوفه من غير نت. '+(S.wkmsg?esc(S.wkmsg):'')+'</p>';
  return shell(title,h,true,'<button class="btn" data-a="wksync"'+(S.wkbusy?' disabled':'')+'>تحديث من Drive</button>')}
 async function wkBlob(id){var f=S.wk.items[id],key='wkf:'+id;try{var tx=await dget(key);if(tx){var o=JSON.parse(await decDoc(tx));if(o.m===f.m){var bn=atob(o.b),u8=new Uint8Array(bn.length);for(var i=0;i<bn.length;i++)u8[i]=bn.charCodeAt(i);return{blob:new Blob([u8],{type:o.t}),type:o.t,cached:true}}}}catch(x){}
