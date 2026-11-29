@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='25 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='26 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -104,13 +104,13 @@ function demo(){
  return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars,demo:true}}
 
 /* daily attendance: parse + match */
-var ST={pres:'حضور',abs:'غياب',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل سهر',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
+var ST={pres:'حضور',abs:'غياب',absx:'غياب بإذن',lv:'إجازة اعتيادي',lvb:'إجازة بدل سهر',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
 var STO=['pres','abs','absx','lv','lvb','lvj','rest','restn'];
 function n1(t){return String(t).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,function(c){return String(c.charCodeAt(0)-1632)}).replace(/[۰-۹]/g,function(c){return String(c.charCodeAt(0)-1776)})}
 function stripT(t){return String(t).replace(/[\u064B-\u065F\u0670\u0640]/g,'')}
-var SRE=/(غياب\s*(?:بدون\s*اذن|ب?\s*اذن)?|اجازه\s*(?:بدل(?:\s*(?:سهر\w*))?|بيات|بايت|مبيت|جواز)?|راحه\s*(?:مبيت|بيات|بايت)?|بدل\s*سهر\w*|بدل(?!\s*(?:مبيت|بيات|بايت))|حضور)/;
+var SRE=/(غياب\s*(?:بدون\s*اذن|ب?\s*اذن)?|اجازه\s*(?:بدل(?:\s*(?:سهر\w*))?|بيات|بايت|مبيت|جواز)?|راحه\s*(?:مبيت|بيات|بايت)?|اعتياد[يى]|ثانو[يى]|بدل\s*سهر\w*|بدل(?!\s*(?:مبيت|بيات|بايت))|حضور)/;
 function stKey(x){if(!/غياب/.test(x)&&/(مبيت|بيات|بايت|ميبت)/.test(x))return'restn';if(/راحه/.test(x))return /مبيت|بيات|بايت/.test(x)?'restn':'rest';if(/غياب/.test(x))return /بدون/.test(x)?'abs':(/اذن/.test(x)?'absx':'abs');
- if(/بدل/.test(x)&&!/اجازه/.test(x))return'lvb';if(/اجازه/.test(x))return /بدل/.test(x)?'lvb':/جواز/.test(x)?'lvj':'lv';if(/حضور/.test(x))return'pres';return null}
+ if(/(اعتياد|ثانو)[يى]/.test(x)&&!/بدل|جواز/.test(x))return'lv';if(/بدل/.test(x)&&!/اجازه/.test(x))return'lvb';if(/اجازه/.test(x))return /بدل/.test(x)?'lvb':/جواز/.test(x)?'lvj':'lv';if(/حضور/.test(x))return'pres';return null}
 var TITLES={'المسؤول':1,'مسؤول':1,'المسئول':1,'مسئول':1,'مشرف':1,'المشرف':1,'مهندس':1,'رئيس':1,'القسم':1,'استاذ':1,'دكتور':1,'م':1,'د':1};
 function cleanName(t){t=t.replace(/\([^)]*\)/g,' ').replace(/[^\u0600-\u06FFa-zA-Z\s\/]/g,' ');
  var segs=t.split('/').map(function(sg){return sg.split(/\s+/).filter(function(w){return w&&!TITLES[n1(w)]}).join(' ')}).filter(Boolean);
@@ -294,12 +294,12 @@ function vDaily(){var d=S.data,days=d.days||{},ks=Object.keys(days).sort().rever
  var sel=want,g=dayAgg(days[sel]),A=g.A;
  h+=inp;
  h+='<div class="tiles"><div class="tile" data-dl="pres" data-dd="'+sel+'" data-dn="حضور"><b>'+A.pres+'</b><span>حضور</span></div><div class="tile'+(nabs(A)?' alert':'')+'" data-dl="abs,absx" data-dd="'+sel+'" data-dn="غياب"><b>'+nabs(A)+'</b><span>غياب</span></div><div class="tile" data-dl="lv,lvb,lvj" data-dd="'+sel+'" data-dn="إجازات"><b>'+nlv(A)+'</b><span>إجازات</span></div><div class="tile" data-dl="rest,restn" data-dd="'+sel+'" data-dn="راحات"><b>'+nrest(A)+'</b><span>راحات</span></div></div>';
- h+='<div class="card"><h2>تفصيل '+dayDmy(sel)+'</h2>'+kvd('غياب بدون إذن','abs',A.abs,sel)+kvd('غياب بإذن','absx',A.absx,sel)+kvd('إجازة','lv',A.lv,sel)+kvd('إجازة بدل سهر','lvb',A.lvb,sel)+kvd('إجازة جواز','lvj',A.lvj,sel)+kvd('راحة','rest',A.rest,sel)+kvd('راحة مبيت','restn',A.restn,sel)+kvd('إجمالي المسجلين','pres,abs,absx,lv,lvb,lvy,lvj,rest,restn',A.tot,sel)+'</div>';
+ h+='<div class="card"><h2>تفصيل '+dayDmy(sel)+'</h2>'+kvd('غياب بدون إذن','abs',A.abs,sel)+kvd('غياب بإذن','absx',A.absx,sel)+kvd('إجازة اعتيادي','lv',A.lv,sel)+kvd('إجازة بدل سهر','lvb',A.lvb,sel)+kvd('إجازة جواز','lvj',A.lvj,sel)+kvd('راحة','rest',A.rest,sel)+kvd('راحة مبيت','restn',A.restn,sel)+kvd('إجمالي المسجلين','pres,abs,absx,lv,lvb,lvy,lvj,rest,restn',A.tot,sel)+'</div>';
  h+='<div class="card"><h2>الأقسام</h2>'+g.order.map(function(k){return'<div class="row"><div class="g"><div class="n">'+esc(k)+'</div><div class="s">'+cell(g.D[k])+'</div></div></div>'}).join('')+'</div>';
  h+='<div class="card"><h2>آخر الأيام</h2>'+ks.slice(0,14).map(function(k){var a=dayAgg(days[k]).A;return'<div class="row" data-day="'+k+'"><div class="g"><div class="n">'+dayDmy(k)+'</div><div class="s">'+cell(a)+'</div></div></div>'}).join('')+'</div>';
  h+='<div style="padding:0 0 8px"><button class="btn" data-a="dayadd">إدخال حضور يوم</button><button class="btn sec" data-a="dayedit">تعديل / إعادة إدخال '+dayDmy(sel)+'</button><button class="btn dng" data-a="daydel">حذف بيانات '+dayDmy(sel)+'</button></div>';return h}
 function vDl(){var D=S.dl,day=(S.data.days||{})[D.d],h='',n=0,ix={};S.data.emps.forEach(function(e,i){ix[ekey(e)]=i});
- var lab={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل سهر',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
+ var lab={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',lv:'إجازة اعتيادي',lvb:'إجازة بدل سهر',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
  h+='<div class="card"><h2>'+esc(D.n)+' - '+dayDmy(D.d)+'</h2>';
  ((day&&day.recs)||[]).forEach(function(r){if(r.s==='lvy')r.s='restn';if(D.s.indexOf(r.s)<0)return;n++;var i=r.k!=null?ix[r.k]:undefined;h+='<div class="row"'+(i!=null?' data-emp="'+i+'"':'')+'><div class="g"><div class="n">'+esc(r.n)+'</div><div class="s">'+esc(r.d||'')+(D.s.length>1?' - '+esc(lab[r.s]||''):'')+(i==null?' - مش مربوط بملف موظف':'')+'</div></div>'+(i!=null?'<span class="badge">فتح</span>':'')+'</div>'});
  if(!n)h+='<div class="empty">مفيش أسماء</div>';
@@ -407,7 +407,7 @@ function vRep(){var R=S.rp||(S.rp={t:'emp',emp:'',car:'',from:'',to:''}),d=S.dat
  return shell('تقارير PDF',h,true)}
 function rpHtml(){var R=S.rp,d=S.data,f=R.from?Date.parse(R.from+'T00:00:00Z'):null,t=R.to?Date.parse(R.to+'T00:00:00Z'):null,per=(R.from||R.to)?'الفترة: '+(f!=null?dmy(f):'من البداية')+' إلى '+(t!=null?dmy(t):'النهاردة'):'كل الفترات',H='',tb=function(rows,hd){return'<table><tr>'+hd.map(function(x){return'<th>'+x+'</th>'}).join('')+'</tr>'+rows.map(function(r){return'<tr>'+r.map(function(x){return'<td>'+esc(x==null||x===''?'-':x)+'</td>'}).join('')+'</tr>'}).join('')+'</table>'};
  var inR=function(ms){return ms!=null&&(f==null||ms>=f)&&(t==null||ms<=t)};
- var lab={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل سهر',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
+ var lab={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',lv:'إجازة اعتيادي',lvb:'إجازة بدل سهر',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
  if(R.t==='emp'){var e=d.emps[+R.emp];if(!e)return null;var p=permit(e.pst,e.pdays),k=ekey(e),cnt={},lst=[];Object.keys(d.days||{}).sort().forEach(function(dk){var ms=Date.parse(dk+'T00:00:00Z');if(!inR(ms))return;((d.days[dk].recs)||[]).forEach(function(r){if(r.k!==k)return;cnt[r.s]=(cnt[r.s]||0)+1;if(r.s!=='pres')lst.push([dmy(ms),lab[r.s]||r.s,r.d||''])})});
   H='<h1>تقرير موظف</h1><h2>'+esc(e.name)+'</h2><p>'+per+'</p>'+tb([['الكود',e.code],['القسم',e.dept],['الوظيفة',e.job],['تاريخ التعيين',dmy(e.hire)],['الحالة',e.inactive?'غير نشط'+(e.inactiveAt?' من '+dmy(e.inactiveAt):'')+(e.reason?' - '+(e.reason==='res'?'استقالة':'استغناء'):''):'نشط'],['الرقم القومي',e.nid],['التليفون',e.phone],['تاريخ الميلاد',dmy(e.birth)],['العنوان',e.addr],['المؤهل',e.qual],['تاريخ تجديد التصريح',dmy(e.pst)],['ينتهي',dmy(p.end)],['رقم التصريح',e.pno],['البوابة',e.pgate],['السيارة',evh(e)]],['البند','القيمة'])+'<h3>الحضور في الفترة</h3>'+tb(Object.keys(lab).map(function(x){return[lab[x],cnt[x]||0]}),['الحالة','عدد الأيام'])+(lst.length?'<h3>الأيام غير الحضور</h3>'+tb(lst,['التاريخ','الحالة','ملاحظة']):'')}
  else if(R.t==='car'){var c=(d.cars||[]).filter(function(x){return x.plate===R.car})[0];if(!c)return null;var q=permit(c.pst,c.pdays),dn=d.emps.filter(function(e){return evh(e)===c.plate}).map(function(e){return e.name});if(c.dname&&dn.indexOf(c.dname)<0)dn.push(c.dname);
