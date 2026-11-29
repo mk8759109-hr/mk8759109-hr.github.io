@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='9 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='10 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -219,6 +219,36 @@ function empIdCard(e){var c=e.card,h='<div class="card"><h2>بطاقة الهو�
  h+='</div>';
  var nm=S.data.docNames||[];if(e.ck&&nm.length){var n=ckCount(e);h+='<div class="card"><h2>مسوغات التعيين: مستلم '+n+' من '+nm.length+'</h2>'+nm.map(function(x,q){var v=e.ck[q]&&e.ck[q].indexOf('✓')===0;return'<div class="kv"><span>'+esc(x)+'</span>'+(v?'<span class="badge">'+esc(e.ck[q])+'</span>':'<span class="badge amb">ناقص</span>')+'</div>'}).join('')+'</div>'}
  return h}
+
+/* Google Drive sync (read-only): newest xlsx in the folder */
+var GCID='659440002514-i9anar2g198b4gckei119qfb739t03ut.apps.googleusercontent.com',GFOLDER='1-bNOpgGXCOzsZkqHO6aJysAvUJzLSDYW',GSCOPE='https://www.googleapis.com/auth/drive.readonly',GBASE='https://www.googleapis.com/drive/v3/';
+function gLoad(){return new Promise(function(res,rej){if(window.google&&google.accounts&&google.accounts.oauth2)return res();var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=function(){res()};sc.onerror=function(){rej(new Error('تعذر الاتصال بجوجل. اتأكد من الإنترنت'))};document.head.appendChild(sc)})}
+function gCached(){try{var o=JSON.parse(sessionStorage.getItem('hr.gt')||'null');if(o&&o.exp>Date.now()+60000)return o.t}catch(x){}return null}
+function gToken(auto){var c=gCached();if(c)return Promise.resolve(c);
+ return gLoad().then(function(){return new Promise(function(res,rej){var done=false,tm=setTimeout(function(){if(!done){done=true;rej(new Error('auth'))}},auto?9000:120000);
+  var tc=google.accounts.oauth2.initTokenClient({client_id:GCID,scope:GSCOPE,callback:function(r){if(done)return;done=true;clearTimeout(tm);if(r&&r.access_token){try{sessionStorage.setItem('hr.gt',JSON.stringify({t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000}))}catch(x){}res(r.access_token)}else rej(new Error('auth'))},error_callback:function(){if(done)return;done=true;clearTimeout(tm);rej(new Error('auth'))}});
+  tc.requestAccessToken({prompt:auto?'none':''})})})}
+async function gApi(path,tok,bin){var r=await fetch(GBASE+path,{headers:{Authorization:'Bearer '+tok}});if(r.status===401){try{sessionStorage.removeItem('hr.gt')}catch(x){}throw new Error('auth')}if(!r.ok){var e=new Error('http'+r.status);e.status=r.status;throw e}return bin?r.arrayBuffer():r.json()}
+var GXL='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+async function gNewest(tok){var fid=GFOLDER,base='&supportsAllDrives=true&includeItemsFromAllDrives=true';
+ async function lst(f){return (await gApi('files?q='+encodeURIComponent("'"+f+"' in parents and trashed=false")+'&orderBy='+encodeURIComponent('modifiedTime desc')+'&pageSize=50&fields='+encodeURIComponent('files(id,name,modifiedTime,md5Checksum,size,mimeType)')+base,tok)).files||[]}
+ var fl;try{fl=await lst(fid)}catch(x){if(x.message==='auth')throw x;fl=null}
+ if(fl===null){var fd=(await gApi('files?q='+encodeURIComponent("name='النسخة الحالية' and mimeType='application/vnd.google-apps.folder' and trashed=false")+'&fields='+encodeURIComponent('files(id)')+base,tok)).files||[];if(!fd.length)throw new Error('nofolder');fl=await lst(fd[0].id)}
+ var ok=fl.filter(function(f){return f.name.indexOf('~$')!==0&&(/\.xlsx$/i.test(f.name)||f.mimeType===GXL)});ok.sort(function(a,b){return a.modifiedTime<b.modifiedTime?1:a.modifiedTime>b.modifiedTime?-1:0});return ok[0]||null}
+async function gSync(auto){if(S.gbusy)return;S.gbusy=true;
+ try{if(!GCID){S.gmsg='الربط مع Drive لسه مش مفعّل';return}
+  S.gmsg='جاري الاتصال بـ Drive...';if(S.tab==='more')render();
+  var tok=await gToken(auto),f=await gNewest(tok);
+  if(!f){S.gmsg='مفيش ملف xlsx في المجلد';return}
+  var g=S.data.gsync;
+  if(g&&g.id===f.id&&g.mt===f.modifiedTime){S.gmsg='البيانات محدّثة (آخر ملف: '+f.name+')';g.chk=Date.now();return}
+  S.gmsg='جاري تحميل '+f.name+'...';if(S.tab==='more')render();
+  var buf=await gApi('files/'+encodeURIComponent(f.id)+'?alt=media&supportsAllDrives=true',tok,true),nd=await applyImport(buf);
+  nd.gsync={id:f.id,mt:f.modifiedTime,name:f.name,at:Date.now(),chk:Date.now()};await save();try{localStorage.setItem('hr.glink','1')}catch(x){}
+  S.gmsg='اتحدّثت البيانات من: '+f.name;S.flash='اتحدّثت البيانات من ملف Drive: '+f.name+' ('+nd.emps.length+' موظف). لو في مشكلة: المزيد > رجوع للنسخة قبل آخر استيراد'}
+ catch(x){S.gmsg=x.message==='auth'?(auto?'محتاج تسجيل دخول جوجل: اضغط «تحديث من Drive الآن»':'تسجيل الدخول لجوجل ما تمش أو اتلغى'):x.message==='nofolder'?'مش لاقي مجلد «النسخة الحالية» في Drive بتاعك':x.status===403?'جوجل رفضت الصلاحية (403). راجع الموافقة':x.status===404?'المجلد أو الملف مش متاح للحساب ده':'تعذر التحديث من Drive: '+x.message}
+ finally{S.gbusy=false;if(S.data)try{await save()}catch(x){}if(S.data&&!S.rev)render()}}
+function gCard(){var g=S.data.gsync;return'<div class="card"><h2>التحديث من Google Drive</h2><div style="padding:8px 14px"><p class="note">بيقرا أحدث ملف xlsx في مجلد «النسخة الحالية» (قراءة فقط). بياناتك وباسوردك وصور البطاقات بتفضل زي ما هي.</p>'+(g?'<p class="note">آخر تحديث: '+dmy(g.at)+' - '+esc(g.name)+'</p>':'')+(S.gmsg?'<p class="note">'+esc(S.gmsg)+'</p>':'')+'<button class="btn" data-a="gsync"'+(S.gbusy?' disabled':'')+'>تحديث من Drive الآن</button></div></div>'}
 /* views */
 function shell(title,body,back){body=(S.flash?'<div class="card"><p class="note" style="margin:10px 14px">'+esc(S.flash)+'</p></div>':'')+body;return'<header class="top">'+(back?'<button data-a="back">‹ رجوع</button>':'')+'<h1>'+esc(title)+'</h1><button data-a="lock">قفل</button></header><main>'+body+'</main>'+tabs()}
 function tabs(){var T=[['home','⌂','الرئيسية'],['emps','☰','الموظفين'],['cars','▣','السيارات'],['att','✓','الحضور'],['more','⋯','المزيد']];
@@ -301,7 +331,7 @@ function vAtt(){var h='<div class="card"><h2>ملخص الحضور والخصم<
  h+='<div class="row" data-emp="'+i+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">حضور '+fmt(s.pres)+' - اعتيادي '+fmt(s.ann)+' - غياب '+fmt(s.abs)+'</div></div>'+(s.ded?'<span class="badge red">خصم '+s.ded+'</span>':'<span class="badge">0</span>')+'</div>'});
  return shell('الحضور',h+'</div>')}
 function isStandalone(){try{return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}}
-function vMore(){return shell('المزيد','<div class="card"><h2>الملفات</h2><div style="padding:8px 14px"><button class="btn" data-a="dayadd">إدخال حضور يوم (لصق التقرير)</button><button class="btn" data-a="fp">البصمة: عرض / استيراد</button><button class="btn" data-a="ids">بطاقات الهوية والمسوغات</button><p class="note">صور المسوغات: '+ndocs()+'</p><button class="btn sec" data-a="arch">الأرشيف ('+S.data.emps.filter(function(e){return e.inactive}).length+')</button><button class="btn" data-a="import">استيراد من ملف Excel</button><button class="btn sec" data-a="export">نسخة احتياطية مشفرة</button><button class="btn sec" data-a="restore">استرجاع نسخة احتياطية</button>'+(prevInfo()?'<button class="btn sec" data-a="prev">رجوع للنسخة قبل آخر استيراد ('+dmy(prevInfo().at)+')</button>':'')+'<input type="file" id="f" hidden></div></div>'+
+function vMore(){return shell('المزيد',gCard()+'<div class="card"><h2>الملفات</h2><div style="padding:8px 14px"><button class="btn" data-a="dayadd">إدخال حضور يوم (لصق التقرير)</button><button class="btn" data-a="fp">البصمة: عرض / استيراد</button><button class="btn" data-a="ids">بطاقات الهوية والمسوغات</button><p class="note">صور المسوغات: '+ndocs()+'</p><button class="btn sec" data-a="arch">الأرشيف ('+S.data.emps.filter(function(e){return e.inactive}).length+')</button><button class="btn" data-a="import">استيراد من ملف Excel</button><button class="btn sec" data-a="export">نسخة احتياطية مشفرة</button><button class="btn sec" data-a="restore">استرجاع نسخة احتياطية</button>'+(prevInfo()?'<button class="btn sec" data-a="prev">رجوع للنسخة قبل آخر استيراد ('+dmy(prevInfo().at)+')</button>':'')+'<input type="file" id="f" hidden></div></div>'+
  '<div class="card"><h2>التطبيق والتخزين</h2><div style="padding:8px 14px">'+(isStandalone()?'<p class="note">التطبيق مثبت وبيفتح من الأيقونة ✓</p>':(S.ip?'<button class="btn" data-a="install">تثبيت التطبيق على الشاشة الرئيسية</button>':'<p class="note">للتثبيت: من قايمة Chrome (⋮) اختار «تثبيت التطبيق» أو «Add to Home screen».</p>'))+'<p class="note">التخزين: '+(S.persist?'دائم ✓':'غير مضمون. ثبّت التطبيق عشان البيانات متتمسحش.')+'</p><p class="note">يشتغل من: '+esc(location.protocol==='file:'||location.protocol==='content:'?'ملف محلي (مش الأفضل)':location.host)+'</p></div></div><div class="card"><h2>الأمان</h2><div style="padding:8px 14px"><p class="note">'+(S.nostore?'تنبيه: المتصفح مش بيسمح بالحفظ هنا، والبيانات هتتمسح لما تقفل الصفحة. خد نسخة احتياطية مشفرة.':'')+'</p><p class="note">البيانات متشفرة على الموبايل ده بس، ومبتتبعتش لأي مكان. لو نسيت الباسورد مفيش طريقة لاسترجاعها.</p><button class="btn sec" data-a="demo">تحميل بيانات تجريبية</button><button class="btn dng" data-a="wipe">مسح كل البيانات من الموبايل</button></div></div><div class="note" style="text-align:center">الإصدار: '+VER+'</div><div id="msg" class="note"></div>')}
 function warnBox(){var w='';if(S.nostore)w+='المتصفح مش بيحفظ بيانات هنا، فأي حاجة هتتمسح لما تقفل الصفحة. ';if(/; wv\)|FBAN|FBAV|Instagram|Line\//.test(navigator.userAgent))w+='انت فاتح التطبيق جوه تطبيق تاني (زي واتساب)، وده بيمسح البيانات. افتح الرابط في Chrome نفسه. ';if(/^(file|content):/.test(location.protocol))w+='ده نسخة ملف مش العنوان الصح. افتح التطبيق من الأيقونة أو من https://mk8759109-hr.github.io/ ';return w?'<div class="warn">'+esc(w)+'</div>':''}
 function vLogin(){if(!(window.crypto&&crypto.subtle))return'<div class="login"><h1>شؤون العاملين</h1><p class="note">المتصفح ده مش بيدعم التشفير في الوضع ده. افتح الملف من تطبيق الملفات بمتصفح Chrome، أو من الرابط على الإنترنت.</p></div>';var has=!!lget();
@@ -348,6 +378,7 @@ app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.targ
  if(a==='install'&&S.ip){S.ip.prompt();S.ip=null;return render()}
  if(a==='prev'){var po=prevInfo();if(!po)return msg('مفيش نسخة سابقة');try{var pd=await open(po.t,S.pass);S.data=pd;await save();S.tab='home';S.flash='تم الرجوع للنسخة اللي قبل آخر استيراد';return render()}catch(x){return msg('تعذر: '+x.message)}}
  if(a==='fp'){S.tab='fp';S.emp=null;return render()}
+ if(a==='gsync'){gSync(false);return}
  if(a==='ids'){S.tab='ids';S.emp=null;S.idf='all';return render()}
  if(a==='fpimp')return pick('fp');
  if(a==='dayadd'){S.tab='day';S.rev=null;S.emp=null;return render()}
@@ -370,7 +401,7 @@ app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.targ
  if(a==='login'){var pw=document.getElementById('pw').value,er=document.getElementById('err'),has=lget();
   if(pw.length<6){er.textContent='الباسورد لازم 6 حروف على الأقل';return}
   try{if(has){S.data=await open(has,pw)}else{if(pw!==document.getElementById('pw2').value){er.textContent='الباسوردين مش متطابقين';return}S.data={v:1,at:Date.now(),dates:[],emps:[],cars:[]};S.pass=pw;await save()}
-   S.pass=pw;S.tab=S.data.emps.length?'home':'more';try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().then(function(v){S.persist=v})}catch(x){}if(S.share)await importShared();if(S.data.emps.length)S.tab='home';render()}catch(x){er.textContent='الباسورد غلط'}return}
+   S.pass=pw;S.tab=S.data.emps.length?'home':'more';try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().then(function(v){S.persist=v})}catch(x){}if(S.share)await importShared();if(S.data.emps.length)S.tab='home';render();try{if(GCID&&localStorage.getItem('hr.glink'))gSync(true)}catch(x){}}catch(x){er.textContent='الباسورد غلط'}return}
  if(a==='import')return pick('import');
  if(a==='restore')return pick('restore');
  if(a==='export'){var dm2={};for(var i3=0;i3<S.data.emps.length;i3++){var dd=(S.data.emps[i3].docs||[]).map(function(x){return x.id}).concat(imgIds(S.data.emps[i3]));for(var j3=0;j3<dd.length;j3++){var tx2=await dget(dd[j3]);if(tx2)dm2[dd[j3]]=await decDoc(tx2)}}dl('hr-backup-'+iso(today())+'.hrbak',await seal({v:2,data:S.data,docs:dm2},S.pass));return msg('تم حفظ نسخة مشفرة. احفظها في مكان آمن.')}
