@@ -87,3 +87,4 @@ body.vipp .avc.vip::after{content:"";position:absolute;inset:0;background:linear
 .hsm{margin:0 0 6px}.hsm>.hs{flex:0 0 86px;scroll-snap-align:start}
 .tiles{margin-bottom:6px}.tiles>.tile{flex:0 0 42%;scroll-snap-align:start;padding:10px 12px}.tiles .tile b{font-size:26px}
 .cstrip{align-items:flex-start}.cstrip>*{flex:0 0 90%;scroll-snap-align:start;margin-bottom:0}.cstrip>.card{max-height:none}
+.tile.soon{background:#fff6e0;border-color:#e0a030}
