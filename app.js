@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='14 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='15 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -101,13 +101,13 @@ function demo(){
  return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars,demo:true}}
 
 /* daily attendance: parse + match */
-var ST={pres:'حضور',abs:'غياب',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل',lvy:'إجازة بيات',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
-var STO=['pres','abs','absx','lv','lvb','lvy','lvj','rest','restn'];
+var ST={pres:'حضور',abs:'غياب',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
+var STO=['pres','abs','absx','lv','lvb','lvj','rest','restn'];
 function n1(t){return String(t).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,function(c){return String(c.charCodeAt(0)-1632)}).replace(/[۰-۹]/g,function(c){return String(c.charCodeAt(0)-1776)})}
 function stripT(t){return String(t).replace(/[\u064B-\u065F\u0670\u0640]/g,'')}
-var SRE=/(غياب\s*(?:بدون\s*اذن|ب?\s*اذن)?|اجازه\s*(?:بدل|بيات|جواز)?|راحه\s*(?:مبيت)?|حضور)/;
-function stKey(x){if(/راحه/.test(x))return /مبيت/.test(x)?'restn':'rest';if(/غياب/.test(x))return /بدون/.test(x)?'abs':(/اذن/.test(x)?'absx':'abs');
- if(/اجازه/.test(x))return /بدل/.test(x)?'lvb':/بيات/.test(x)?'lvy':/جواز/.test(x)?'lvj':'lv';if(/حضور/.test(x))return'pres';return null}
+var SRE=/(غياب\s*(?:بدون\s*اذن|ب?\s*اذن)?|اجازه\s*(?:بدل|بيات|بايت|مبيت|جواز)?|راحه\s*(?:مبيت|بيات|بايت)?|حضور)/;
+function stKey(x){if(!/غياب/.test(x)&&/(مبيت|بيات|بايت|ميبت)/.test(x))return'restn';if(/راحه/.test(x))return /مبيت|بيات|بايت/.test(x)?'restn':'rest';if(/غياب/.test(x))return /بدون/.test(x)?'abs':(/اذن/.test(x)?'absx':'abs');
+ if(/اجازه/.test(x))return /بدل/.test(x)?'lvb':/جواز/.test(x)?'lvj':'lv';if(/حضور/.test(x))return'pres';return null}
 var TITLES={'المسؤول':1,'مسؤول':1,'المسئول':1,'مسئول':1,'مشرف':1,'المشرف':1,'مهندس':1,'رئيس':1,'القسم':1,'استاذ':1,'دكتور':1,'م':1,'د':1};
 function cleanName(t){t=t.replace(/\([^)]*\)/g,' ').replace(/[^\u0600-\u06FFa-zA-Z\s\/]/g,' ');
  var segs=t.split('/').map(function(sg){return sg.split(/\s+/).filter(function(w){return w&&!TITLES[n1(w)]}).join(' ')}).filter(Boolean);
@@ -142,9 +142,9 @@ function matchEmp(name,dept){var emps=S.data.emps,nt=toks(name);if(!nt.length)re
  if(part.length)return{k:null,how:'amb',cand:part};
  return{k:null,how:'none'}}
 function ekey(e){return e.code+'|'+e.name}
-function dayAgg(day){var A={pres:0,abs:0,absx:0,lv:0,lvb:0,lvy:0,lvj:0,rest:0,restn:0,tot:0},D={},order=[];
- (day.recs||[]).forEach(function(r){A[r.s]++;A.tot++;var d=r.d||'بدون قسم';if(!D[d]){D[d]={pres:0,abs:0,absx:0,lv:0,lvb:0,lvy:0,lvj:0,rest:0,restn:0};order.push(d)}D[d][r.s]++});return{A:A,D:D,order:order}}
-function nabs(o){return o.abs+o.absx}function nlv(o){return o.lv+o.lvb+o.lvy+o.lvj}function nrest(o){return o.rest+o.restn}
+function dayAgg(day){var A={pres:0,abs:0,absx:0,lv:0,lvb:0,lvj:0,rest:0,restn:0,tot:0},D={},order=[];
+ (day.recs||[]).forEach(function(r){if(r.s==='lvy')r.s='restn';A[r.s]++;A.tot++;var d=r.d||'بدون قسم';if(!D[d]){D[d]={pres:0,abs:0,absx:0,lv:0,lvb:0,lvj:0,rest:0,restn:0};order.push(d)}D[d][r.s]++});return{A:A,D:D,order:order}}
+function nabs(o){return o.abs+o.absx}function nlv(o){return o.lv+o.lvb+o.lvj}function nrest(o){return o.rest+o.restn}
 function dayDmy(k){var a=k.split('-');return a[2]+'/'+a[1]+'/'+a[0]}
 
 /* fingerprint import */
@@ -290,15 +290,15 @@ function vDaily(){var d=S.data,days=d.days||{},ks=Object.keys(days).sort().rever
  if(!days[want])return h+inp+'<div class="card"><div class="empty">مفيش حضور متسجل ليوم '+dayDmy(want)+'</div></div><div style="padding:0 0 8px"><button class="btn" data-a="dayadd">إدخال حضور يوم</button></div>';
  var sel=want,g=dayAgg(days[sel]),A=g.A;
  h+=inp;
- h+='<div class="tiles"><div class="tile" data-dl="pres" data-dd="'+sel+'" data-dn="حضور"><b>'+A.pres+'</b><span>حضور</span></div><div class="tile'+(nabs(A)?' alert':'')+'" data-dl="abs,absx" data-dd="'+sel+'" data-dn="غياب"><b>'+nabs(A)+'</b><span>غياب</span></div><div class="tile" data-dl="lv,lvb,lvy,lvj" data-dd="'+sel+'" data-dn="إجازات"><b>'+nlv(A)+'</b><span>إجازات</span></div><div class="tile" data-dl="rest,restn" data-dd="'+sel+'" data-dn="راحات"><b>'+nrest(A)+'</b><span>راحات</span></div></div>';
- h+='<div class="card"><h2>تفصيل '+dayDmy(sel)+'</h2>'+kvd('غياب بدون إذن','abs',A.abs,sel)+kvd('غياب بإذن','absx',A.absx,sel)+kvd('إجازة','lv',A.lv,sel)+kvd('إجازة بدل','lvb',A.lvb,sel)+kvd('إجازة بيات','lvy',A.lvy,sel)+kvd('إجازة جواز','lvj',A.lvj,sel)+kvd('راحة','rest',A.rest,sel)+kvd('راحة مبيت','restn',A.restn,sel)+kvd('إجمالي المسجلين','pres,abs,absx,lv,lvb,lvy,lvj,rest,restn',A.tot,sel)+'</div>';
+ h+='<div class="tiles"><div class="tile" data-dl="pres" data-dd="'+sel+'" data-dn="حضور"><b>'+A.pres+'</b><span>حضور</span></div><div class="tile'+(nabs(A)?' alert':'')+'" data-dl="abs,absx" data-dd="'+sel+'" data-dn="غياب"><b>'+nabs(A)+'</b><span>غياب</span></div><div class="tile" data-dl="lv,lvb,lvj" data-dd="'+sel+'" data-dn="إجازات"><b>'+nlv(A)+'</b><span>إجازات</span></div><div class="tile" data-dl="rest,restn" data-dd="'+sel+'" data-dn="راحات"><b>'+nrest(A)+'</b><span>راحات</span></div></div>';
+ h+='<div class="card"><h2>تفصيل '+dayDmy(sel)+'</h2>'+kvd('غياب بدون إذن','abs',A.abs,sel)+kvd('غياب بإذن','absx',A.absx,sel)+kvd('إجازة','lv',A.lv,sel)+kvd('إجازة بدل','lvb',A.lvb,sel)+kvd('إجازة جواز','lvj',A.lvj,sel)+kvd('راحة','rest',A.rest,sel)+kvd('راحة مبيت','restn',A.restn,sel)+kvd('إجمالي المسجلين','pres,abs,absx,lv,lvb,lvy,lvj,rest,restn',A.tot,sel)+'</div>';
  h+='<div class="card"><h2>الأقسام</h2>'+g.order.map(function(k){return'<div class="row"><div class="g"><div class="n">'+esc(k)+'</div><div class="s">'+cell(g.D[k])+'</div></div></div>'}).join('')+'</div>';
  h+='<div class="card"><h2>آخر الأيام</h2>'+ks.slice(0,14).map(function(k){var a=dayAgg(days[k]).A;return'<div class="row" data-day="'+k+'"><div class="g"><div class="n">'+dayDmy(k)+'</div><div class="s">'+cell(a)+'</div></div></div>'}).join('')+'</div>';
  h+='<div style="padding:0 0 8px"><button class="btn" data-a="dayadd">إدخال حضور يوم</button><button class="btn sec" data-a="dayedit">تعديل / إعادة إدخال '+dayDmy(sel)+'</button><button class="btn dng" data-a="daydel">حذف بيانات '+dayDmy(sel)+'</button></div>';return h}
 function vDl(){var D=S.dl,day=(S.data.days||{})[D.d],h='',n=0,ix={};S.data.emps.forEach(function(e,i){ix[ekey(e)]=i});
- var lab={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل',lvy:'إجازة بيات',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
+ var lab={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',lv:'إجازة',lvb:'إجازة بدل',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
  h+='<div class="card"><h2>'+esc(D.n)+' - '+dayDmy(D.d)+'</h2>';
- ((day&&day.recs)||[]).forEach(function(r){if(D.s.indexOf(r.s)<0)return;n++;var i=r.k!=null?ix[r.k]:undefined;h+='<div class="row"'+(i!=null?' data-emp="'+i+'"':'')+'><div class="g"><div class="n">'+esc(r.n)+'</div><div class="s">'+esc(r.d||'')+(D.s.length>1?' - '+esc(lab[r.s]||''):'')+(i==null?' - مش مربوط بملف موظف':'')+'</div></div>'+(i!=null?'<span class="badge">فتح</span>':'')+'</div>'});
+ ((day&&day.recs)||[]).forEach(function(r){if(r.s==='lvy')r.s='restn';if(D.s.indexOf(r.s)<0)return;n++;var i=r.k!=null?ix[r.k]:undefined;h+='<div class="row"'+(i!=null?' data-emp="'+i+'"':'')+'><div class="g"><div class="n">'+esc(r.n)+'</div><div class="s">'+esc(r.d||'')+(D.s.length>1?' - '+esc(lab[r.s]||''):'')+(i==null?' - مش مربوط بملف موظف':'')+'</div></div>'+(i!=null?'<span class="badge">فتح</span>':'')+'</div>'});
  if(!n)h+='<div class="empty">مفيش أسماء</div>';
  return shell(D.n+' ('+n+')',h+'</div>','x')}
 function vHome(){var d=S.data,a=alerts(),act=d.emps.filter(function(e){return !e.inactive}),ded=act.reduce(function(s,e){return s+(e.sum&&e.sum.ded||0)},0),
@@ -359,7 +359,8 @@ function warnBox(){var w='';if(S.nostore)w+='المتصفح مش بيحفظ بي
 function vLogin(){if(!(window.crypto&&crypto.subtle))return'<div class="login"><h1>شؤون العاملين</h1><p class="note">المتصفح ده مش بيدعم التشفير في الوضع ده. افتح الملف من تطبيق الملفات بمتصفح Chrome، أو من الرابط على الإنترنت.</p></div>';var has=!!lget();
  return'<div class="login"><h1>شؤون العاملين</h1>'+warnBox()+(S.share?'<p class="note">الملف المشترك جاهز. افتح بالباسورد وهيتستورد تلقائي.</p>':'')+'<p class="note">'+(has?'اكتب الباسورد لفتح البيانات':'أول مرة: اختار باسورد للتطبيق. هتحتاجه كل مرة، ومش هينفع نسترجعه.')+'</p><input type="password" id="pw" placeholder="الباسورد" autocomplete="'+(has?'current-password':'new-password')+'">'+
  (has?'':'<input type="password" id="pw2" placeholder="أعد كتابة الباسورد">')+'<div class="err" id="err"></div><button class="btn" data-a="login">'+(has?'فتح':'إنشاء')+'</button></div>'}
-function render(){var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,dl:vDl,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;touch()}
+function mig(){var d=S.data,ch=false;if(d&&d.days)Object.keys(d.days).forEach(function(k){(d.days[k].recs||[]).forEach(function(r){if(r.s==='lvy'){r.s='restn';ch=true}})});if(ch)save()}
+function render(){mig();var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,dl:vDl,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;touch()}
 function msg(t){var m=document.getElementById('msg');if(m)m.textContent=t}
 function lock(){var ov=document.getElementById('ov');if(ov)ov.remove();S.dkey=null;S.data=null;S.pass=null;S.emp=null;S.tab='home';S.q='';render()}
 function touch(){clearTimeout(S.timer);if(S.data)S.timer=setTimeout(lock,120000)}
