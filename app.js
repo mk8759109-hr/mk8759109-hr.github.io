@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='7 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='8 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -129,6 +129,44 @@ function dayAgg(day){var A={pres:0,abs:0,absx:0,lv:0,lvb:0,lvy:0,lvj:0,rest:0,re
  (day.recs||[]).forEach(function(r){A[r.s]++;A.tot++;var d=r.d||'بدون قسم';if(!D[d]){D[d]={pres:0,abs:0,absx:0,lv:0,lvb:0,lvy:0,lvj:0,rest:0,restn:0};order.push(d)}D[d][r.s]++});return{A:A,D:D,order:order}}
 function nabs(o){return o.abs+o.absx}function nlv(o){return o.lv+o.lvb+o.lvy+o.lvj}function nrest(o){return o.rest+o.restn}
 function dayDmy(k){var a=k.split('-');return a[2]+'/'+a[1]+'/'+a[0]}
+
+/* fingerprint import */
+function fpTime(v){if(v==null||v==='')return null;if(typeof v==='number'){return Math.round((v-25569)*86400)*1000}
+ var t=String(v).trim(),m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t);
+ if(m){var a=+m[1],b=+m[2],mo=a,d=b;if(a>12){d=a;mo=b}return Date.UTC(+m[3],mo-1,d,+m[4],+m[5],+(m[6]||0))}
+ m=/^(\d{4})-(\d{2})-(\d{2})[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t);if(m)return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0));return null}
+function fpCode(v){var t=String(v==null?'':v).trim();if(/^\d+(\.0+)?$/.test(t))return String(Number(t));return t}
+function parseFp(buf){var wb=XLSX.read(buf,{type:'array',raw:true}),rows=null,hr=-1,cc=-1,ct=-1,cn=-1;
+ for(var si=0;si<wb.SheetNames.length&&hr<0;si++){var rs=rowsOf(wb,wb.SheetNames[si]);for(var i=0;i<Math.min(15,rs.length);i++){var h=rs[i].map(function(x){return n1(String(x==null?'':x)).toLowerCase().replace(/[\s\.\-]/g,'')});
+  var a=h.indexOf('acno'),b=h.indexOf('time');if(a>=0&&b>=0){hr=i;cc=a;ct=b;cn=h.indexOf('name');rows=rs;break}}}
+ if(hr<0)throw new Error('مش لاقي أعمدة AC-No. و Time في الملف');
+ var per={},nm={},bad=0,tot=0;
+ for(var r2=hr+1;r2<rows.length;r2++){var x=rows[r2],cd=fpCode(x[cc]);if(!cd)continue;var t=fpTime(x[ct]);if(t==null){bad++;continue}tot++;(per[cd]=per[cd]||[]).push(t);if(cn>=0&&x[cn]&&!nm[cd])nm[cd]=String(x[cn]).trim()}
+ var codes={},mn=null,mx=null,valid=0;
+ Object.keys(per).forEach(function(cd){var l=per[cd].sort(function(a,b){return a-b}),days={},prev=null;
+  l.forEach(function(t){if(prev===null||t-prev>120000){var k=iso(t);days[k]=(days[k]||0)+1;valid++}prev=t;if(mn===null||t<mn)mn=t;if(mx===null||t>mx)mx=t});
+  codes[cd]={name:nm[cd]||'',days:days}});
+ return{codes:codes,from:mn,to:mx,rows:tot,valid:valid,bad:bad}}
+function mergeFp(nf){var old=S.data.fp||{codes:{}},lo=iso(nf.from),hi=iso(nf.to),out={codes:{}};
+ Object.keys(old.codes).forEach(function(cd){var d={};Object.keys(old.codes[cd].days).forEach(function(k){if(k<lo||k>hi)d[k]=old.codes[cd].days[k]});out.codes[cd]={name:old.codes[cd].name,days:d}});
+ Object.keys(nf.codes).forEach(function(cd){var o=out.codes[cd]||(out.codes[cd]={name:'',days:{}});if(nf.codes[cd].name)o.name=nf.codes[cd].name;Object.keys(nf.codes[cd].days).forEach(function(k){o.days[k]=nf.codes[cd].days[k]})});
+ var a=null,b=null;Object.keys(out.codes).forEach(function(cd){Object.keys(out.codes[cd].days).forEach(function(k){if(a===null||k<a)a=k;if(b===null||k>b)b=k})});
+ out.from=a;out.to=b;out.at=Date.now();return out}
+function fpMonths(){var fp=S.data.fp,o={};if(!fp)return[];Object.keys(fp.codes).forEach(function(cd){Object.keys(fp.codes[cd].days).forEach(function(k){o[k.slice(0,7)]=1})});return Object.keys(o).sort()}
+var MNA=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function vFp(){var fp=S.data.fp,ms=fpMonths(),h='';
+ if(!ms.length)return shell('البصمة','<div class="card"><div class="empty">مفيش بصمة مستوردة</div><div style="padding:8px 14px"><button class="btn" data-a="fpimp">استيراد ملف البصمة</button><input type="file" id="f" hidden></div></div>','x');
+ var m=S.fpm&&ms.indexOf(S.fpm)>=0?S.fpm:ms[ms.length-1],y=+m.slice(0,4),mo=+m.slice(5),nd=new Date(Date.UTC(y,mo,0)).getUTCDate(),known={};
+ h+='<div class="card"><div style="padding:8px 14px"><select id="fpsel">'+ms.map(function(k){return'<option value="'+k+'"'+(k===m?' selected':'')+'>'+MNA[+k.slice(5)-1]+' '+k.slice(0,4)+'</option>'}).join('')+'</select><p class="note">من '+dayDmy(fp.from)+' إلى '+dayDmy(fp.to)+'. كل خانة = عدد البصمات الصالحة في اليوم (بعد استبعاد المكرر خلال دقيقتين). الجمعة بلون مميز، والأيام بعدد فردي بالأصفر.</p></div></div>';
+ var th='<tr><th class="sc">الموظف</th><th>كود</th>',fr=[];for(var d=1;d<=nd;d++){var f5=new Date(Date.UTC(y,mo-1,d)).getUTCDay()===5;fr[d]=f5;th+='<th class="'+(f5?'fr':'')+'">'+d+(f5?'<br>ج':'')+'</th>'}th+='<th>إجمالي</th><th>أيام</th></tr>';
+ var tb='';S.data.emps.forEach(function(e){if(e.code&&/^\d+$/.test(e.code))known[String(Number(e.code))]=1;if(e.inactive||!e.code||!/^\d+$/.test(e.code))return;var cd=String(Number(e.code)),dd=(fp.codes[cd]||{days:{}}).days,tot=0,dys=0,tr='<tr><td class="sc">'+esc(e.name)+'</td><td>'+esc(e.code)+'</td>';
+  for(var d=1;d<=nd;d++){var k=m+'-'+('0'+d).slice(-2),v=dd[k]||0;tot+=v;if(v)dys++;tr+='<td class="'+(fr[d]?'fr':'')+(v%2?' od':'')+'">'+(v||'')+'</td>'}
+  tb+=tr+'<td><b>'+tot+'</b></td><td>'+dys+'</td></tr>'});
+ h+='<div class="card"><div class="mx"><table class="mxt">'+th+tb+'</table></div></div>';
+ var un=[];Object.keys(fp.codes).forEach(function(cd){if(known[cd])return;var n=0,dy=0;Object.keys(fp.codes[cd].days).forEach(function(k){if(k.slice(0,7)===m){n+=fp.codes[cd].days[k];dy++}});if(n)un.push([cd,fp.codes[cd].name,n,dy])});
+ if(un.length)h+='<div class="card"><h2>أكواد مش في الكشف ('+un.length+')</h2>'+un.map(function(u){return'<div class="kv"><span>'+esc(u[0])+(u[1]?' - '+esc(u[1]):'')+'</span><b>'+u[2]+' بصمة / '+u[3]+' يوم</b></div>'}).join('')+'</div>';
+ h+='<div style="padding:8px 14px"><button class="btn sec" data-a="fpimp">استيراد ملف بصمة تاني</button><input type="file" id="f" hidden></div>';
+ return shell('البصمة',h,'x')}
 /* views */
 function shell(title,body,back){body=(S.flash?'<div class="card"><p class="note" style="margin:10px 14px">'+esc(S.flash)+'</p></div>':'')+body;return'<header class="top">'+(back?'<button data-a="back">‹ رجوع</button>':'')+'<h1>'+esc(title)+'</h1><button data-a="lock">قفل</button></header><main>'+body+'</main>'+tabs()}
 function tabs(){var T=[['home','⌂','الرئيسية'],['emps','☰','الموظفين'],['cars','▣','السيارات'],['att','✓','الحضور'],['more','⋯','المزيد']];
@@ -210,13 +248,13 @@ function vAtt(){var h='<div class="card"><h2>ملخص الحضور والخصم<
  h+='<div class="row" data-emp="'+i+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">حضور '+fmt(s.pres)+' - اعتيادي '+fmt(s.ann)+' - غياب '+fmt(s.abs)+'</div></div>'+(s.ded?'<span class="badge red">خصم '+s.ded+'</span>':'<span class="badge">0</span>')+'</div>'});
  return shell('الحضور',h+'</div>')}
 function isStandalone(){try{return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(x){return false}}
-function vMore(){return shell('المزيد','<div class="card"><h2>الملفات</h2><div style="padding:8px 14px"><button class="btn" data-a="dayadd">إدخال حضور يوم (لصق التقرير)</button><p class="note">صور المسوغات: '+ndocs()+'</p><button class="btn sec" data-a="arch">الأرشيف ('+S.data.emps.filter(function(e){return e.inactive}).length+')</button><button class="btn" data-a="import">استيراد من ملف Excel</button><button class="btn sec" data-a="export">نسخة احتياطية مشفرة</button><button class="btn sec" data-a="restore">استرجاع نسخة احتياطية</button>'+(prevInfo()?'<button class="btn sec" data-a="prev">رجوع للنسخة قبل آخر استيراد ('+dmy(prevInfo().at)+')</button>':'')+'<input type="file" id="f" hidden></div></div>'+
+function vMore(){return shell('المزيد','<div class="card"><h2>الملفات</h2><div style="padding:8px 14px"><button class="btn" data-a="dayadd">إدخال حضور يوم (لصق التقرير)</button><button class="btn" data-a="fp">البصمة: عرض / استيراد</button><p class="note">صور المسوغات: '+ndocs()+'</p><button class="btn sec" data-a="arch">الأرشيف ('+S.data.emps.filter(function(e){return e.inactive}).length+')</button><button class="btn" data-a="import">استيراد من ملف Excel</button><button class="btn sec" data-a="export">نسخة احتياطية مشفرة</button><button class="btn sec" data-a="restore">استرجاع نسخة احتياطية</button>'+(prevInfo()?'<button class="btn sec" data-a="prev">رجوع للنسخة قبل آخر استيراد ('+dmy(prevInfo().at)+')</button>':'')+'<input type="file" id="f" hidden></div></div>'+
  '<div class="card"><h2>التطبيق والتخزين</h2><div style="padding:8px 14px">'+(isStandalone()?'<p class="note">التطبيق مثبت وبيفتح من الأيقونة ✓</p>':(S.ip?'<button class="btn" data-a="install">تثبيت التطبيق على الشاشة الرئيسية</button>':'<p class="note">للتثبيت: من قايمة Chrome (⋮) اختار «تثبيت التطبيق» أو «Add to Home screen».</p>'))+'<p class="note">التخزين: '+(S.persist?'دائم ✓':'غير مضمون. ثبّت التطبيق عشان البيانات متتمسحش.')+'</p><p class="note">يشتغل من: '+esc(location.protocol==='file:'||location.protocol==='content:'?'ملف محلي (مش الأفضل)':location.host)+'</p></div></div><div class="card"><h2>الأمان</h2><div style="padding:8px 14px"><p class="note">'+(S.nostore?'تنبيه: المتصفح مش بيسمح بالحفظ هنا، والبيانات هتتمسح لما تقفل الصفحة. خد نسخة احتياطية مشفرة.':'')+'</p><p class="note">البيانات متشفرة على الموبايل ده بس، ومبتتبعتش لأي مكان. لو نسيت الباسورد مفيش طريقة لاسترجاعها.</p><button class="btn sec" data-a="demo">تحميل بيانات تجريبية</button><button class="btn dng" data-a="wipe">مسح كل البيانات من الموبايل</button></div></div><div class="note" style="text-align:center">الإصدار: '+VER+'</div><div id="msg" class="note"></div>')}
 function warnBox(){var w='';if(S.nostore)w+='المتصفح مش بيحفظ بيانات هنا، فأي حاجة هتتمسح لما تقفل الصفحة. ';if(/; wv\)|FBAN|FBAV|Instagram|Line\//.test(navigator.userAgent))w+='انت فاتح التطبيق جوه تطبيق تاني (زي واتساب)، وده بيمسح البيانات. افتح الرابط في Chrome نفسه. ';if(/^(file|content):/.test(location.protocol))w+='ده نسخة ملف مش العنوان الصح. افتح التطبيق من الأيقونة أو من https://mk8759109-hr.github.io/ ';return w?'<div class="warn">'+esc(w)+'</div>':''}
 function vLogin(){if(!(window.crypto&&crypto.subtle))return'<div class="login"><h1>شؤون العاملين</h1><p class="note">المتصفح ده مش بيدعم التشفير في الوضع ده. افتح الملف من تطبيق الملفات بمتصفح Chrome، أو من الرابط على الإنترنت.</p></div>';var has=!!lget();
  return'<div class="login"><h1>شؤون العاملين</h1>'+warnBox()+(S.share?'<p class="note">الملف المشترك جاهز. افتح بالباسورد وهيتستورد تلقائي.</p>':'')+'<p class="note">'+(has?'اكتب الباسورد لفتح البيانات':'أول مرة: اختار باسورد للتطبيق. هتحتاجه كل مرة، ومش هينفع نسترجعه.')+'</p><input type="password" id="pw" placeholder="الباسورد" autocomplete="'+(has?'current-password':'new-password')+'">'+
  (has?'':'<input type="password" id="pw2" placeholder="أعد كتابة الباسورد">')+'<div class="err" id="err"></div><button class="btn" data-a="login">'+(has?'فتح':'إنشاء')+'</button></div>'}
-function render(){var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay}[S.tab]();app.innerHTML=h;touch()}
+function render(){var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else h={home:vHome,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp}[S.tab]();app.innerHTML=h;touch()}
 function msg(t){var m=document.getElementById('msg');if(m)m.textContent=t}
 function lock(){var ov=document.getElementById('ov');if(ov)ov.remove();S.dkey=null;S.data=null;S.pass=null;S.emp=null;S.tab='home';S.q='';render()}
 function touch(){clearTimeout(S.timer);if(S.data)S.timer=setTimeout(lock,120000)}
@@ -224,15 +262,16 @@ function dl(name,txt){var a=document.createElement('a');a.href=URL.createObjectU
 async function keepPrev(){if(S.data&&S.pass){try{localStorage.setItem(PKEY,JSON.stringify({at:Date.now(),t:await seal(S.data,S.pass)}))}catch(x){}}}
 function prevInfo(){try{var o=JSON.parse(localStorage.getItem(PKEY)||'null');return o&&o.at?o:null}catch(x){return null}}
 async function applyImport(buf){var old=S.data,nd=importBook(buf);
- if(old&&old.emps){var m={};old.emps.forEach(function(o){m[o.code+'|'+o.name]=o});nd.dsalt=old.dsalt;if(old.days)nd.days=old.days;nd.emps.forEach(function(e){var o=m[e.code+'|'+e.name];if(!o)return;if(o.docs)e.docs=o.docs;if(o.inactive){e.inactive=true;if(o.inactiveAt!=null)e.inactiveAt=o.inactiveAt;if(o.reason)e.reason=o.reason}});if(!nd.dsalt)delete nd.dsalt}
+ if(old&&old.emps){var m={};old.emps.forEach(function(o){m[o.code+'|'+o.name]=o});nd.dsalt=old.dsalt;if(old.days)nd.days=old.days;if(old.fp)nd.fp=old.fp;nd.emps.forEach(function(e){var o=m[e.code+'|'+e.name];if(!o)return;if(o.docs)e.docs=o.docs;if(o.inactive){e.inactive=true;if(o.inactiveAt!=null)e.inactiveAt=o.inactiveAt;if(o.reason)e.reason=o.reason}});if(!nd.dsalt)delete nd.dsalt}
  await keepPrev();S.data=nd;await save();return nd}
 async function importShared(){S.share=false;try{history.replaceState(null,'',location.pathname)}catch(x){}
  try{var c=await caches.open('hr-share'),rs=await c.match('shared.xlsx');if(!rs){S.flash='مفيش ملف مشترك';return}var nd=await applyImport(await rs.arrayBuffer());await c.delete('shared.xlsx');S.flash='تم استيراد الملف المشترك: '+nd.emps.length+' موظف. لو في مشكلة: المزيد > رجوع للنسخة السابقة'}
  catch(x){S.flash='تعذر استيراد الملف المشترك: '+x.message}}
-function pick(mode){var f=document.getElementById('f');f.value='';f.accept=mode==='import'?'.xlsx':'*/*';f.onchange=async function(){var fl=f.files[0];if(!fl)return;
- try{msg('جاري القراءة...');if(mode==='import'){await applyImport(await fl.arrayBuffer())}else{var ob=await open(await fl.text(),S.pass);await dclear();S.dkey=null;if(ob&&ob.v===2&&ob.docs){S.data=ob.data;for(var k4 in ob.docs)await dput(k4,await encDoc(ob.docs[k4]))}else S.data=ob}
-  await save();S.tab='home';render()}catch(x){msg('تعذر: '+x.message)}};f.click()}
+function pick(mode){var f=document.getElementById('f');f.value='';f.accept=mode==='import'?'.xlsx':(mode==='fp'?'.xls,.xlsx,.csv':'*/*');f.onchange=async function(){var fl=f.files[0];if(!fl)return;
+ try{msg('جاري القراءة...');if(mode==='fp'){var T0=Date.now();var nf=parseFp(await fl.arrayBuffer());await keepPrev();S.data.fp=mergeFp(nf);await save();window.__fpms=Date.now()-T0;S.tab='fp';S.flash='تم استيراد البصمة: '+nf.rows+' صف، '+nf.valid+' بصمة صالحة، '+Object.keys(nf.codes).length+' كود'+(nf.bad?'، '+nf.bad+' صف مش مفهوم وقته':'')}else if(mode==='import'){await applyImport(await fl.arrayBuffer())}else{var ob=await open(await fl.text(),S.pass);await dclear();S.dkey=null;if(ob&&ob.v===2&&ob.docs){S.data=ob.data;for(var k4 in ob.docs)await dput(k4,await encDoc(ob.docs[k4]))}else S.data=ob}
+  await save();if(mode!=='fp')S.tab='home';render()}catch(x){msg('تعذر: '+x.message)}};f.click()}
 app.addEventListener('change',async function(e){var tg=e.target;if(tg.id==='dsel'){S.hday=tg.value;return render()}
+ if(tg.id==='fpsel'){S.fpm=tg.value;return render()}
  if(tg.dataset&&tg.dataset.rv){var Rv2=S.rev,d2=Rv2.depts[+tg.dataset.d],w2=d2.rows[+tg.dataset.r],k2=tg.dataset.rv;
   if(k2==='dn')d2.name=tg.value;else if(k2==='inc'){w2.inc=tg.checked}else if(k2==='st')w2.st=tg.value;else if(k2==='lk'){w2.k=tg.value===''?null:+tg.value;if(w2.k!=null)w2.how='chk'}
   if(k2==='lk'||k2==='inc')render();return}
@@ -246,12 +285,14 @@ app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.targ
  if(t.dataset.day){S.hday=t.dataset.day;return render()}
  if(t.dataset.emp!=null){S.emp=+t.dataset.emp;S.deact=false;return render()}
  var a=t.dataset.a;
- if(a==='back'){if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}S.emp=null;S.deact=false;return render()}
+ if(a==='back'){if(S.tab==='fp')S.tab='more';if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}S.emp=null;S.deact=false;return render()}
  if(a==='pcam'||a==='pgal'){var fi=document.getElementById(a==='pcam'?'dcam':'dgal');fi.value='';return fi.click()}
  if(a==='vdoc'){var tx=await dget(t.dataset.id);if(!tx)return alert('الصورة مش موجودة');var im2=await decDoc(tx),ov=document.createElement('div');ov.id='ov';ov.style.cssText='position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column';ov.innerHTML='<button style="color:#fff;background:#222;border:0;padding:14px;font:inherit" id="ovx">إغلاق</button><img style="flex:1;min-height:0;object-fit:contain;width:100%">';ov.querySelector('img').src=im2;document.body.appendChild(ov);ov.querySelector('#ovx').onclick=function(){ov.remove()};return}
  if(a==='ddoc'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='تأكيد؟';return}var ee=S.data.emps[S.emp];ee.docs=ee.docs.filter(function(d){return d.id!==t.dataset.id});await ddel(t.dataset.id);await save();return render()}
  if(a==='install'&&S.ip){S.ip.prompt();S.ip=null;return render()}
  if(a==='prev'){var po=prevInfo();if(!po)return msg('مفيش نسخة سابقة');try{var pd=await open(po.t,S.pass);S.data=pd;await save();S.tab='home';S.flash='تم الرجوع للنسخة اللي قبل آخر استيراد';return render()}catch(x){return msg('تعذر: '+x.message)}}
+ if(a==='fp'){S.tab='fp';S.emp=null;return render()}
+ if(a==='fpimp')return pick('fp');
  if(a==='dayadd'){S.tab='day';S.rev=null;S.emp=null;return render()}
  if(a==='dayedit'){var dd0=S.hday&&S.data.days[S.hday]?S.hday:Object.keys(S.data.days).sort().reverse()[0];S.ddate=dd0;S.dtext='';S.tab='day';S.rev=null;return render()}
  if(a==='daydel'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='اضغط تاني للتأكيد';return}var dk0=S.hday&&S.data.days[S.hday]?S.hday:Object.keys(S.data.days).sort().reverse()[0];delete S.data.days[dk0];S.hday=null;await save();return render()}
@@ -286,5 +327,6 @@ S.nostore=!storageOk();
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();S.ip=e});window.addEventListener('appinstalled',function(){S.ip=null});
 try{if(navigator.storage&&navigator.storage.persisted)navigator.storage.persisted().then(function(v){S.persist=v})}catch(x){}
 window.__hr={importBook:importBook,permit:permit};
+window.__hr.t={fp:function(){return S.data.fp},parseFp:parseFp};
 render();
 })();

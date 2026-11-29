@@ -36,3 +36,5 @@ input[type=date],textarea{width:100%;padding:12px;border:1px solid var(--line);b
 .rvr{padding:10px 14px;border-top:1px solid var(--line)}.rvn{display:flex;align-items:center;gap:8px}.rvn input{width:20px;height:20px;margin:0}
 
 .warn{background:var(--redbg);color:var(--red);border:1px solid var(--red);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.6}
+
+.mx{overflow:auto;max-height:70vh;direction:rtl}.mxt{border-collapse:collapse;font-size:12px;direction:rtl;min-width:100%}.mxt th,.mxt td{border:1px solid var(--line);padding:4px 5px;text-align:center;white-space:nowrap}.mxt th{background:#eef2f3;position:sticky;top:0;z-index:2}.mxt .sc{position:sticky;right:0;background:#fff;text-align:right;z-index:1;min-width:120px}.mxt th.sc{z-index:3;background:#eef2f3}.mxt .fr{background:#dbe9f7;color:#1f4e5f;font-weight:600}.mxt td.od{background:#fbf1dc;color:var(--amb);font-weight:700}
