@@ -30,3 +30,7 @@ nav.tabs button.on{color:var(--pri);font-weight:700}nav.tabs i{display:block;fon
 .d.x{background:var(--redbg);color:var(--red)}.d.l{background:#fbf1dc;color:var(--amb)}.d.r{background:#eceff1;color:var(--mut)}
 .back{background:none;border:0;color:var(--pri);font-size:15px;padding:4px 0 10px}
 .err{color:var(--red);font-size:14px;min-height:20px}
+
+select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;margin:4px 0;color:var(--ink)}
+input[type=date],textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;margin:6px 0;color:var(--ink)}
+.rvr{padding:10px 14px;border-top:1px solid var(--line)}.rvn{display:flex;align-items:center;gap:8px}.rvn input{width:20px;height:20px;margin:0}
