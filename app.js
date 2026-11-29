@@ -244,10 +244,10 @@ async function gSync(auto){if(S.gbusy)return;S.gbusy=true;
   var tok=await gToken(auto),f=await gNewest(tok);
   if(!f){S.gmsg='مفيش ملف xlsx في المجلد';return}
   var g=S.data.gsync;
-  if(g&&g.id===f.id&&g.mt===f.modifiedTime){S.gmsg='البيانات محدّثة (آخر ملف: '+f.name+')';g.chk=Date.now();return}
+  if(g&&g.id===f.id&&g.mt===f.modifiedTime&&g.ver===VER){S.gmsg='البيانات محدّثة (آخر ملف: '+f.name+')';g.chk=Date.now();return}
   S.gmsg='جاري تحميل '+f.name+'...';if(S.tab==='more')render();
   var buf=await gApi('files/'+encodeURIComponent(f.id)+'?alt=media&supportsAllDrives=true',tok,true),nd=await applyImport(buf);
-  nd.gsync={id:f.id,mt:f.modifiedTime,name:f.name,at:Date.now(),chk:Date.now()};await save();try{localStorage.setItem('hr.glink','1')}catch(x){}
+  nd.gsync={id:f.id,mt:f.modifiedTime,name:f.name,at:Date.now(),chk:Date.now(),ver:VER};await save();try{localStorage.setItem('hr.glink','1')}catch(x){}
   S.gmsg='اتحدّثت البيانات من: '+f.name;S.flash='اتحدّثت البيانات من ملف Drive: '+f.name+' ('+nd.emps.length+' موظف). لو في مشكلة: المزيد > رجوع للنسخة قبل آخر استيراد'}
  catch(x){S.gmsg=x.message==='auth'?(auto?'محتاج تسجيل دخول جوجل: اضغط «تحديث من Drive الآن»':'تسجيل الدخول لجوجل ما تمش أو اتلغى'):x.message==='nofolder'?'مش لاقي مجلد «النسخة الحالية» في Drive بتاعك':x.status===403?'جوجل رفضت الصلاحية (403). راجع الموافقة':x.status===404?'المجلد أو الملف مش متاح للحساب ده':'تعذر التحديث من Drive: '+x.message}
  finally{S.gbusy=false;if(S.data)try{await save()}catch(x){}if(S.data&&!S.rev)render()}}
