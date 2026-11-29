@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='66 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='67 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -279,7 +279,7 @@ async function gNewest(tok){var fid=GFOLDER,base='&supportsAllDrives=true&includ
 async function gSync(auto){if(S.gbusy)return;S.gbusy=true;
  try{if(!GCID){S.gmsg='الربط مع Drive لسه مش مفعّل';return}
   S.gmsg='جاري الاتصال بـ Drive...';if(S.tab==='more')render();
-  var tok=await gToken(auto),f=await gNewest(tok);
+  var tok=await gToken(auto);try{await wkSync(tok)}catch(wx){}var f=await gNewest(tok);
   if(!f){S.gmsg='مفيش ملف xlsx في المجلد';return}
   var g=S.data.gsync;
   if(g&&g.id===f.id&&g.mt===f.modifiedTime&&g.ver===VER){S.gmsg='البيانات محدّثة (آخر ملف: '+f.name+')';g.chk=Date.now();return}
@@ -429,7 +429,7 @@ function vStat(){var s=statData(),f=S.stf||'all',kv2=function(a,b,c){return'<div
  if(s.hasCk){h+='<div class="card"><h2>حالة مسوغات كل موظف</h2><div style="padding:8px 14px"><select id="stsel"><option value="all"'+(f==='all'?' selected':'')+'>كل النشطين</option><option value="miss"'+(f==='miss'?' selected':'')+'>ناقص مسوغات</option><option value="full"'+(f==='full'?' selected':'')+'>مسوغات كاملة</option></select></div>'+s.act.filter(function(x){var c=ckCount(x[0])>=s.nm.length;return f==='all'||(f==='full'?c:!c)}).map(function(x){var e=x[0],c=ckCount(e),ok=c>=s.nm.length;return'<div class="row" data-emp="'+x[1]+'"><div class="g"><div class="n">'+esc(dnm(e))+'</div><div class="s">'+esc(e.code||'بدون كود')+(e.dept?' - '+esc(e.dept):'')+' - مستلم '+c+' من '+s.nm.length+' - '+(e.card?'بطاقة ✓':'بدون بطاقة')+'</div></div><span class="badge'+(ok?'':' amb')+'">'+(ok?'كاملة':'ناقص')+'</span></div>'}).join('')+'</div>'}
  h+='<p class="note">الأرقام من ملف الإكسل الأحدث. انتهاء الفيش والمسوغات هيظهر لما أعمدته تتضاف في الإكسل.</p>';
  return shell('تقرير الموقف',h,'x','<button class="btn" data-a="stattxt">نسخ الأرقام كنص</button><button class="btn" data-a="statpdf">طباعة / حفظ PDF</button>')}
-function homeGrid(){var T=[['day','الحضور اليومي'],['lv','الإجازات'],['ids','البطاقات والمسوغات'],['ext','إضافي القوة'],['rep','التقارير'],['al','التنبيهات'],['arch','الأرشيف'],['stat','تقرير الموقف'],['ph','تصريح الهواتف'],['fp','البصمة']],n=alNum(),h='<div class="hgrid">';T.forEach(function(t){h+='<button class="hb" data-hg="'+t[0]+'"><span class="hi"><img alt="" src="'+CLAY[t[0]]+'"></span><b>'+t[1]+'</b>'+(t[0]==='al'&&n?'<em>'+n+'</em>':'')+'</button>'});h+='</div>';return h}
+function homeGrid(){var T=[['day','الحضور اليومي'],['lv','الإجازات'],['ids','البطاقات والمسوغات'],['ext','إضافي القوة'],['rep','التقارير'],['al','التنبيهات'],['arch','الأرشيف'],['stat','تقرير الموقف'],['ph','تصريح الهواتف'],['fp','البصمة'],['wk','أعمالي']],n=alNum(),h='<div class="hgrid">';T.forEach(function(t){h+='<button class="hb" data-hg="'+t[0]+'"><span class="hi"><img alt="" src="'+(CLAY[t[0]]||CLAY.arch)+'"></span><b>'+t[1]+'</b>'+(t[0]==='al'&&n?'<em>'+n+'</em>':'')+'</button>'});h+='</div>';return h}
 function homeGo(k){if(k==='lv'){var ks=Object.keys((S.data&&S.data.days)||{}).sort(),d=ks[ks.length-1];if(!d){S.tab='day'}else{S.dl={s:['lv','lvb','lvj'],d:d,n:'إجازات'};S.tab='dl'}}else S.tab=k;S.emp=null;S.rev=null;window.scrollTo(0,0);render()}
 function vHome(){var d=S.data,a=alerts(),XR=expData(),act=d.emps.filter(function(e){return !e.inactive}),ded=act.reduce(function(s,e){return s+(e.sum&&e.sum.ded||0)},0),
  h=homeGrid()+'<div class="tiles"><div class="tile" data-tab="emps" style="cursor:pointer"><b>'+act.length+'</b><span>موظف</span></div><div class="tile" data-tab="att" style="cursor:pointer"><b>'+ded+'</b><span>أيام خصم الفترة</span></div>'+
@@ -626,6 +626,51 @@ async function carRepPdf(){var c=(S.data.cars||[]).filter(function(x){return x.p
   var X='<h2>صورة رخصة السيارة</h2>'+ims.map(function(x){return'<p class="small">'+x[0]+'</p><img alt="" src="'+x[1]+'" style="max-width:100%;max-height:115mm;object-fit:contain;border:1px solid #bbb;display:block;margin:4px 0 10px;page-break-inside:avoid">'}).join('')+(miss.length?'<p class="small">مش متاح: '+miss.join('، ')+'. '+esc(er)+'</p>':'');
   var q=H.lastIndexOf('<p class="small">طُبع');H=q>=0?H.slice(0,q)+X+H.slice(q):H+X}
  repShow(H)}
+/* اعمالي: ملفات Drive */
+var WROOT='1di2TZm866HgZ49WOarZ3MtpRiccDwmOO',WFLD='application/vnd.google-apps.folder',WCAP=30e6,WCC=15e6;
+function wkMark(id){try{var o=JSON.parse(localStorage.getItem('hr.wkc')||'{}');o[id]=1;localStorage.setItem('hr.wkc',JSON.stringify(o));S.wkc=o}catch(x){}}
+async function wkLoad(){try{S.wkc=JSON.parse(localStorage.getItem('hr.wkc')||'{}')}catch(x){}if(S.wk)return S.wk;try{var tx=await dget('wk:tree');if(tx)S.wk=JSON.parse(await decDoc(tx))}catch(x){}return S.wk||null}
+async function wkSync(tok){var items={},q=[WROOT],base='&supportsAllDrives=true&includeItemsFromAllDrives=true',n=0;
+ while(q.length&&n<60){var fid=q.shift();n++;var pt='';do{var r=await gApi('files?q='+encodeURIComponent("'"+fid+"' in parents and trashed=false")+'&pageSize=1000&fields='+encodeURIComponent('nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)')+base+(pt?'&pageToken='+encodeURIComponent(pt):''),tok);pt=r.nextPageToken||'';(r.files||[]).forEach(function(f){items[f.id]={n:f.name,t:f.mimeType,s:+f.size||0,m:f.modifiedTime,l:f.webViewLink||'',p:fid};if(f.mimeType===WFLD)q.push(f.id)})}while(pt)}
+ var tr={at:Date.now(),items:items};S.wk=tr;await dput('wk:tree',await encDoc(JSON.stringify(tr)));return tr}
+async function wkRefresh(){if(S.wkbusy)return;S.wkbusy=true;S.wkmsg='جاري التحديث من Drive...';render();
+ try{var tok=gCached()||await gToken(false);await wkSync(tok);S.wkmsg='اتحدّثت القايمة'}catch(x){S.wkmsg=x.message==='auth'?'تسجيل الدخول لجوجل ما تمش أو اتلغى':'تعذر التحديث: '+x.message}
+ finally{S.wkbusy=false;render()}}
+function wkKids(id){var it=(S.wk&&S.wk.items)||{},r=[];Object.keys(it).forEach(function(k){if(it[k].p===id)r.push(k)});r.sort(function(a,b){var A=it[a],B=it[b],fa=A.t===WFLD?0:1,fb=B.t===WFLD?0:1;if(fa!==fb)return fa-fb;if(fa===0)return A.n<B.n?-1:A.n>B.n?1:0;return A.m<B.m?1:A.m>B.m?-1:0});return r}
+function wkCount(id){var n=0,it=S.wk.items;Object.keys(it).forEach(function(k){if(it[k].p===id&&it[k].t!==WFLD)n++});return n}
+function wkTot(id){var n=0,it=S.wk.items;Object.keys(it).forEach(function(k){if(it[k].p===id)n+=it[k].t===WFLD?wkTot(k):1});return n}
+function wkTy(t,nm){if(t===WFLD)return'مجلد';if(/^image\//.test(t))return'صورة';if(t==='application/pdf')return'PDF';if(/wordprocessingml|msword/.test(t))return'Word';if(/presentationml|powerpoint/.test(t))return'PowerPoint';if(/spreadsheetml|ms-excel|google-apps.spreadsheet/.test(t))return'Excel';if(t==='text/html')return'صفحة';return'ملف'}
+function wkSz(b){return b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB'}
+function vWk(){var h='',tr=S.wk,cur=S.wkf&&tr&&tr.items[S.wkf]?S.wkf:WROOT,title=cur===WROOT?'أعمالي':tr.items[cur].n;
+ if(!tr){wkLoad().then(function(t){if(t){render()}else if(!S.wkauto){S.wkauto=1;var c=gCached();if(c){wkSync(c).then(function(){render()},function(){})}}});return shell('أعمالي','<div class="card"><div class="empty">'+(S.wkmsg?esc(S.wkmsg):'القايمة لسه ما اتحمّلتش. اضغط «تحديث من Drive» تحت.')+'</div></div>',true,'<button class="btn" data-a="wksync"'+(S.wkbusy?' disabled':'')+'>تحديث من Drive</button>')}
+ var K=wkKids(cur);
+ h+='<div class="card"><h2>'+esc(title)+'</h2>';
+ if(!K.length)h+='<div class="empty">المجلد فاضي</div>';
+ K.forEach(function(k){var f=tr.items[k];if(f.t===WFLD){h+='<div class="row" data-wkf="'+esc(k)+'" style="cursor:pointer"><div class="g"><div class="n">'+esc(f.n)+'</div><div class="s">مجلد - '+wkTot(k)+' عنصر</div></div><span class="badge">فتح ‹</span></div>'}
+  else h+='<div class="row" data-wko="'+esc(k)+'" style="cursor:pointer"><div class="g"><div class="n">'+esc(f.n)+'</div><div class="s">'+wkTy(f.t)+' - '+wkSz(f.s)+' - '+dmy(Date.parse(f.m))+'</div></div><span class="badge">'+(S.wkc&&S.wkc[k]?'✓ على الموبايل':'فتح')+'</span></div>'});
+ h+='</div><p class="note" style="margin:8px 14px">آخر تحديث للقايمة: '+dmy(tr.at)+'. اللي بتفتحه بيتحفظ على الموبايل وتشوفه من غير نت. '+(S.wkmsg?esc(S.wkmsg):'')+'</p>';
+ return shell(title,h,true,'<button class="btn" data-a="wksync"'+(S.wkbusy?' disabled':'')+'>تحديث من Drive</button>')}
+async function wkBlob(id){var f=S.wk.items[id],key='wkf:'+id;try{var tx=await dget(key);if(tx){var o=JSON.parse(await decDoc(tx));if(o.m===f.m){var bn=atob(o.b),u8=new Uint8Array(bn.length);for(var i=0;i<bn.length;i++)u8[i]=bn.charCodeAt(i);return{blob:new Blob([u8],{type:o.t}),type:o.t,cached:true}}}}catch(x){}
+ if(f.s>WCAP)return{err:'الملف كبير ('+wkSz(f.s)+'). افتحه من Drive.'};
+ var tok;try{tok=gCached()||await gToken(false)}catch(x){return{err:'محتاج تسجيل دخول جوجل مرة واحدة عشان الملف يتحمّل. اتأكد من النت وجرّب تاني.'}}
+ try{var buf=await gApi('files/'+encodeURIComponent(id)+'?alt=media&supportsAllDrives=true',tok,true),bl=new Blob([buf],{type:f.t});
+  if(bl.size<=WCC){try{var b64s=await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(String(fr.result).split(',')[1]||'')};fr.onerror=rej;fr.readAsDataURL(bl)});await dput(key,await encDoc(JSON.stringify({m:f.m,t:f.t,b:b64s})));wkMark(id)}catch(x){}}
+  return{blob:bl,type:f.t}}catch(x){return{err:x.message==='auth'?'تسجيل الدخول لجوجل خلص. جرّب تاني.':'تعذر تحميل الملف: '+x.message}}}
+async function wkOpen(id){var f=S.wk.items[id];if(!f)return;var ov=document.createElement('div'),url='',R=null;ov.id='ov';ov.style.cssText='position:fixed;inset:0;background:#fff;z-index:20;display:flex;flex-direction:column;direction:rtl';
+ ov.innerHTML='<div style="background:#1d3b63;color:#fff;padding:12px 14px;font-weight:700;word-break:break-word">'+esc(f.n)+'</div><div id="wkp" style="flex:1;min-height:0;overflow:auto;background:#f3f3f3;display:flex;align-items:center;justify-content:center;padding:8px"><p class="note">جاري التحميل...</p></div><div class="noprint" style="display:flex;flex-wrap:wrap;gap:8px;padding:10px;background:#fff;border-top:1px solid #ddd"><button class="btn sec" id="wks" style="flex:1 1 40%">مشاركة الملف</button><button class="btn sec" id="wkl" style="flex:1 1 40%">مشاركة الرابط</button><button class="btn sec" id="wkpr" style="flex:1 1 40%">طباعة</button><button class="btn sec" id="wkd" style="flex:1 1 40%">فتح في Drive</button><button class="btn" id="wkx" style="flex:1 1 100%">إغلاق</button></div>';
+ document.body.appendChild(ov);var P=ov.querySelector('#wkp');
+ ov.querySelector('#wkx').onclick=function(){if(url)try{URL.revokeObjectURL(url)}catch(x){}ov.remove()};
+ ov.querySelector('#wkd').onclick=function(){if(f.l)location.href=f.l;else alert('مفيش رابط للملف')};
+ ov.querySelector('#wkl').onclick=async function(){var u=f.l;if(!u)return alert('مفيش رابط للملف');try{if(navigator.share){await navigator.share({title:f.n,url:u});return}}catch(x){if(x&&x.name==='AbortError')return}try{await navigator.clipboard.writeText(u);alert('اتنسخ الرابط. الرابط بيفتح بس لمن عنده صلاحية على الملف في Drive')}catch(x){prompt('انسخ الرابط',u)}};
+ ov.querySelector('#wks').onclick=function(){if(!R||!R.blob)return alert('الملف لسه ما اتحمّلش. اتأكد من النت أو استخدم «مشاركة الرابط»');var fl=new File([R.blob],f.n,{type:f.t});try{if(navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl],title:f.n}).catch(function(){});return}}catch(x){}var a=document.createElement('a');a.href=url||(url=URL.createObjectURL(R.blob));a.download=f.n;document.body.appendChild(a);a.click();a.remove()};
+ ov.querySelector('#wkpr').onclick=function(){if(!R||!R.blob)return alert('الملف لسه ما اتحمّلش');var ty=f.t;if(!(/^image\//.test(ty)||ty==='application/pdf'))return alert('الطباعة من التطبيق للصور وPDF بس. افتح الملف في Drive واطبعه من هناك');var fr=document.createElement('iframe');fr.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.appendChild(fr);var go=function(){try{fr.contentWindow.focus();fr.contentWindow.print()}catch(x){alert('الطباعة مش مدعومة هنا. افتح في Drive واطبع')}setTimeout(function(){fr.remove()},60000)};if(/^image\//.test(ty)){fr.srcdoc='<html><body style="margin:0"><img style="max-width:100%;max-height:100vh;display:block;margin:auto" src="'+(url||(url=URL.createObjectURL(R.blob)))+'"></body></html>';fr.onload=function(){setTimeout(go,300)}}else{fr.onload=function(){setTimeout(go,500)};fr.src=url||(url=URL.createObjectURL(R.blob))}};
+ R=await wkBlob(id);if(!document.body.contains(ov)){return}
+ if(!R.blob){P.innerHTML='<p class="note" style="text-align:center;padding:20px">'+esc(R.err||'تعذر الفتح')+'</p>';return}
+ url=URL.createObjectURL(R.blob);var ty=f.t;
+ if(/^image\//.test(ty))P.innerHTML='<img alt="" style="max-width:100%;max-height:100%;object-fit:contain">',P.firstChild.src=url;
+ else if(ty==='application/pdf'){P.style.padding='0';P.style.alignItems='stretch';P.innerHTML='<iframe style="border:0;width:100%;height:100%;background:#fff"></iframe>';P.firstChild.src=url}
+ else if(ty==='text/html'||/^text\//.test(ty)){P.style.alignItems='stretch';P.innerHTML='<iframe sandbox style="border:0;width:100%;height:100%;background:#fff"></iframe>';P.firstChild.src=url}
+ else P.innerHTML='<div class="card" style="margin:0;text-align:center;padding:20px"><div class="n">'+esc(wkTy(ty))+' - '+wkSz(f.s)+'</div><p class="note">النوع ده مش بيتعرض جوه التطبيق. الملف اتحمّل على الموبايل: تقدر تشاركه، أو تفتحه في Drive.</p></div>'}
 function vCars(){var h='<div class="card"><h2>تصاريح العربيات</h2>',hx='',hc=function(c){var p=permit(c.pst,c.pdays);
  return '<div class="row"><div class="g"><div class="n">'+esc(c.plate)+'</div><div class="s">'+esc(c.type)+' '+esc(c.color)+' - '+esc(c.use)+'<br>ينتهي '+dmy(p.end)+(function(){var dn=[],nm={};S.data.emps.forEach(function(e,i){if(!e.inactive&&evh(e)===c.plate){nm[e.name]=1;dn.push('<span data-emp="'+i+'" style="color:#1b6b8a;text-decoration:underline">'+esc(dnm(e))+'</span>')}});if(c.dname&&!nm[c.dname])dn.push(esc(c.dname));return dn.length?'<br>السواق: '+dn.join('، '):''})()+licLine(c)+'</div></div>'+pBadge(p)+'<button class="badge" data-a="cexp" data-plate="'+esc(c.plate)+'">PDF</button></div>'};
 (S.data.cars||[]).forEach(function(c){if(c.ext)hx+=hc(c);else h+=hc(c)});
@@ -656,7 +701,7 @@ function vLogin(){if(!(window.crypto&&crypto.subtle))return'<div class="login"><
  return'<div class="login">'+depIc('_login',120)+'<h1>شؤون العاملين</h1>'+warnBox()+(S.share?'<p class="note">الملف المشترك جاهز. افتح بالباسورد وهيتستورد تلقائي.</p>':'')+'<p class="note">'+(has?'اكتب الباسورد لفتح البيانات':'أول مرة: اختار باسورد للتطبيق. هتحتاجه كل مرة، ومش هينفع نسترجعه.')+'</p><input type="password" id="pw" placeholder="الباسورد" autocomplete="'+(has?'current-password':'new-password')+'">'+
  (has?'':'<input type="password" id="pw2" placeholder="أعد كتابة الباسورد">')+'<div class="err" id="err"></div><button class="btn" data-a="login">'+(has?'فتح':'إنشاء')+'</button></div>'}
 function mig(){var d=S.data,ch=false;if(d&&d.days)Object.keys(d.days).forEach(function(k){(d.days[k].recs||[]).forEach(function(r){if(r.s==='lvy'){r.s='restn';ch=true}})});if(ch)save()}
-var NK=null,FK=null,CUR=0,IGN=0,STK=[],CLY=0,OVD=0,OVSKIP=0,POPRM=false,NAVK=['tab','emp','xi','dep','dl','miss','alk','xk','rk','phf','fpr'],FILK=['fpm','attp','per','idf','stf','rp','rpv','idb','deact','hday','ddate','q'];
+var NK=null,FK=null,CUR=0,IGN=0,STK=[],CLY=0,OVD=0,OVSKIP=0,POPRM=false,NAVK=['tab','emp','xi','dep','dl','miss','alk','xk','rk','phf','fpr','wkf'],FILK=['fpm','attp','per','idf','stf','rp','rpv','idb','deact','hday','ddate','q'];
 var CLX=[];function getsx(){var o=[];try{document.querySelectorAll('#app .hgrid,#app .hsm,#app .tiles,#app .cstrip,#app .mx').forEach(function(n){o.push([n.scrollLeft|0,n.scrollTop|0])})}catch(x){}return o}
 function putsx(a){if(!a||!a.length)return;var f=function(){try{document.querySelectorAll('#app .hgrid,#app .hsm,#app .tiles,#app .cstrip,#app .mx').forEach(function(n,i){if(a[i]){n.scrollLeft=a[i][0];n.scrollTop=a[i][1]}})}catch(x){}};f();setTimeout(f,60);setTimeout(f,250);setTimeout(f,700)}
 function putsy(y){var f=function(){window.scrollTo(0,y)};f();[40,120,300,700,1200].forEach(function(d){setTimeout(function(){if(Math.abs((window.scrollY||0)-y)>2)f()},d)})}
@@ -678,7 +723,7 @@ var tg=STK[want]||((st&&st.hrn)?st:null);
 if(tg){navApply(tg);CUR=want;if(jx>=0&&want!==jx){IGN++;try{history.go(want-jx)}catch(x){IGN--}}else if(jx<0){try{history.replaceState(Object.assign({},tg,{i:want}),'')}catch(x){}}}
 else{S.tab='home';S.emp=null;S.xi=null;S.rev=null;S.fpr=null;CUR=0;NK=nkOf(navSnap());FK=fkOf(navSnap());render();try{var z=navSnap();z.i=0;history.replaceState(z,'')}catch(x){}}});
 function render(){mig();
-if(S.tab!=='fp'||S.emp!=null)S.fpr=null;var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else if(S.fpr!=null)h=vFpr();else h={home:vHome,exp:vExp,rs:vRs,ph:vPh,al:vAl,alx:vAlx,miss:vMiss,dl:vDl,stat:vStat,dep:vDep,ext:vExt,rep:vRep,emps:vEmps,cars:vCars,att:vAtt,more:vMore,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;document.body.classList.toggle('vipp',!!(S.data&&S.emp!=null&&isOwner(S.data.emps[S.emp])));navSync();touch();loadAv()}
+if(S.tab!=='fp'||S.emp!=null)S.fpr=null;var h;if(!S.data)h=vLogin();else if(S.emp!=null)h=vEmp();else if(S.fpr!=null)h=vFpr();else h={home:vHome,exp:vExp,rs:vRs,ph:vPh,al:vAl,alx:vAlx,miss:vMiss,dl:vDl,stat:vStat,dep:vDep,ext:vExt,rep:vRep,emps:vEmps,cars:vCars,att:vAtt,more:vMore,wk:vWk,arch:vArch,day:vDay,fp:vFp,ids:vIds}[S.tab]();app.innerHTML=h;document.body.classList.toggle('vipp',!!(S.data&&S.emp!=null&&isOwner(S.data.emps[S.emp])));navSync();touch();loadAv()}
 function msg(t){var m=document.getElementById('msg');if(m)m.textContent=t}
 function rsSave(){try{if(S.data)localStorage.setItem('hr.rs',JSON.stringify({sn:navSnap(),sy:Math.round(window.scrollY||0),sx:getsx(),t:Date.now()}))}catch(x){}}
 function resumeNav(){var r=null;try{r=JSON.parse(localStorage.getItem('hr.rs')||'null');localStorage.removeItem('hr.rs')}catch(x){}if(!r||!r.sn||Date.now()-r.t>43200000||!S.data)return;var sn=r.sn;if(sn.tab==='home'&&sn.emp==null)return;if(sn.emp!=null&&!S.data.emps[sn.emp])return;if(sn.fpr!=null&&!S.data.emps[sn.fpr])return;NAVK.forEach(function(k){S[k]=sn[k]});if(sn.f)FILK.forEach(function(k){S[k]=sn.f[k]===null?undefined:sn.f[k]});S.rev=null;if(sn.emp!=null||sn.fpr!=null){var e0=S.emp,f0=S.fpr;S.emp=null;S.fpr=null;render();S.emp=e0;S.fpr=f0}render();putsy(r.sy||0);putsx(r.sx)}
@@ -722,8 +767,8 @@ app.addEventListener('change',async function(e){var tg=e.target;if(tg.id==='dsel
  if(ok){await save();render()}return}
  if(e.target.id==='per'){S.per=e.target.value;render()}});
 app.addEventListener('input',function(e){if(e.target.id==='dtx')S.dtext=e.target.value;if(e.target.id==='q'){S.q=e.target.value;document.getElementById('list').innerHTML=listEmps()}touch()});
-app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.target.closest('[data-ed]');if(t&&S.emp!=null&&S.data.emps[S.emp].days){return edSheet(+t.dataset.ed)}t=e.target.closest('[data-tab],[data-emp],[data-fpr],[data-a],[data-day],[data-dl],[data-dep],[data-xi],[data-miss],[data-al],[data-hg],[data-xk],[data-rk],[data-idf],[data-stf]');if(!t)return;
- if(t.dataset.hg)return homeGo(t.dataset.hg);
+app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.target.closest('[data-ed]');if(t&&S.emp!=null&&S.data.emps[S.emp].days){return edSheet(+t.dataset.ed)}t=e.target.closest('[data-tab],[data-emp],[data-fpr],[data-a],[data-day],[data-dl],[data-dep],[data-xi],[data-miss],[data-al],[data-hg],[data-xk],[data-rk],[data-idf],[data-stf],[data-wkf],[data-wko]');if(!t)return;
+ if(t.dataset.hg)return homeGo(t.dataset.hg);if(t.dataset.wkf){S.wkf=t.dataset.wkf;window.scrollTo(0,0);return render()}if(t.dataset.wko)return wkOpen(t.dataset.wko);
  if(t.dataset.idf){S.idb=S.tab==='ids'?S.idb:S.tab;S.tab='ids';S.idf=t.dataset.idf;S.emp=null;window.scrollTo(0,0);return render()}
  if(t.dataset.stf){S.stf=t.dataset.stf;render();var se=document.getElementById('stsel');if(se)se.scrollIntoView();return}
  if(t.dataset.rk){S.rk=t.dataset.rk;S.tab='rs';S.emp=null;window.scrollTo(0,0);return render()}
@@ -739,7 +784,7 @@ app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.targ
  if(t.dataset.emp!=null){S.emp=+t.dataset.emp;S.deact=false;return render()}
  var a=t.dataset.a;
  if(a==='back'){if(CUR>0&&!ovList().length){try{history.back();return}catch(bx){}}if(S.fpr!=null){S.fpr=null;window.scrollTo(0,0);return render()}if(S.tab==='alx'&&S.emp==null){S.tab='al';S.deact=false;return render()}
- if(S.tab==='ext'&&S.xi!=null&&S.emp==null){S.xi=null;return render()}if(S.emp==null&&S.tab==='ids'){S.tab=S.idb||'more';S.deact=false;return render()}if(false);else if(S.emp==null&&(S.tab==='fp'||S.tab==='ext'||S.tab==='rep'))S.tab='more';if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}if((S.tab==='dl'||S.tab==='att'||S.tab==='stat'||S.tab==='dep'||S.tab==='miss'||S.tab==='al'||S.tab==='exp'||S.tab==='rs'||S.tab==='ph')&&S.emp==null)S.tab='home';S.emp=null;S.deact=false;return render()}
+ if(S.tab==='ext'&&S.xi!=null&&S.emp==null){S.xi=null;return render()}if(S.tab==='wk'&&S.emp==null){var wi=S.wk&&S.wkf&&S.wk.items[S.wkf];if(wi&&wi.p!==WROOT)S.wkf=wi.p;else if(wi)S.wkf=null;else S.tab='home';return render()}if(S.emp==null&&S.tab==='ids'){S.tab=S.idb||'more';S.deact=false;return render()}if(false);else if(S.emp==null&&(S.tab==='fp'||S.tab==='ext'||S.tab==='rep'))S.tab='more';if(S.tab==='day'){if(S.rev)S.rev=null;else S.tab='home'}if((S.tab==='dl'||S.tab==='att'||S.tab==='stat'||S.tab==='dep'||S.tab==='miss'||S.tab==='al'||S.tab==='exp'||S.tab==='rs'||S.tab==='ph')&&S.emp==null)S.tab='home';S.emp=null;S.deact=false;return render()}
  if(a==='pcam'||a==='pgal'){var fi=document.getElementById(a==='pcam'?'dcam':'dgal');fi.value='';return fi.click()}
  if(a==='avset'){return avSheet()}
  if(a==='padd'){return pSheet()}
@@ -753,7 +798,7 @@ app.addEventListener('click',async function(e){touch();S.flash=null;var t=e.targ
  if(a==='pcl'){var pv=document.getElementById('pce').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(pv)){S.flash='اختار تاريخ آخر يوم في الفترة';return render()}var Lp=pcLast();if(Lp&&pv<=Lp.end){S.flash='التاريخ لازم يكون بعد آخر إقفال ('+dayDmy(Lp.end)+')';return render()}if(!t.dataset.sure){t.dataset.sure=1;t.textContent='هتتقفل الفترة حتى '+dayDmy(pv)+' - اضغط تاني للتأكيد';return}(S.data.pclose=S.data.pclose||[]).push({end:pv,at:Date.now(),st:'pending'});await save();S.flash='اتقفلت الفترة حتى '+dayDmy(pv)+'. الفترة الجديدة بتبدأ '+dayDmy(pcNext(pv))+'. ابعت الطلب على واتساب.';return render()}
  if(a==='pcu'){var Lu=pcLast();if(Lu&&Lu.st==='pending'){S.data.pclose=S.data.pclose.filter(function(c){return c!==Lu});await save();S.flash='اتلغى آخر إقفال'}return render()}
  if(a==='pcs'){var Ls=pcLast();if(!Ls)return;var tx='إقفال الفترة: آخر يوم في الفترة '+dayDmy(Ls.end)+'، والفترة الجديدة تبدأ '+dayDmy(pcNext(Ls.end))+' ومفتوحة. محتاج تطبيق الإقفال في ملف الإكسل.';if(navigator.share){try{await navigator.share({text:tx});return}catch(x){}}window.open('https://wa.me/?text='+encodeURIComponent(tx),'_blank');return}
- if(a==='gsync'){gSync(false);return}
+ if(a==='gsync'){gSync(false);return}if(a==='wksync')return wkRefresh();
   if(a==='dupscan'){t.textContent='بيفحص...';S.dup={list:await dupScan()};S.dup.n=S.dup.list.length;return render()}
   if(a==='dupgo'&&S.dup){var L2=S.dup.list;for(var q=0;q<L2.length;q++){var e3=S.data.emps[L2[q].ei];e3.docs=(e3.docs||[]).filter(function(d){return d.id!==L2[q].id});await ddel(L2[q].id)}await save();S.flash='اتمسح '+L2.length+' صورة مكررة';S.dup=null;return render()}
   if(a==='winsave'){var nw={};['id','perm','ph','lic'].forEach(function(k){var el=document.getElementById('w_'+k),v=el?Math.round(Number(el.value)):NaN;if(isFinite(v)&&v>=0&&v<=365){var bs=((S.data.xwin||{})[k]);if(bs==null)bs={id:30,perm:15,ph:10,lic:10}[k];if(v!==bs)nw[k]=v}});S.data.win=nw;await save();S.flash='اتحفظت المدد';render();return}
