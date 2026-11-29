@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='49 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='50 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -395,7 +395,7 @@ function homeGrid(){var T=[['day','الحضور اليومي'],['att','الحض�
 function homeGo(k){if(k==='lv'){var ks=Object.keys((S.data&&S.data.days)||{}).sort(),d=ks[ks.length-1];if(!d){S.tab='day'}else{S.dl={s:['lv','lvb','lvj'],d:d,n:'إجازات'};S.tab='dl'}}else S.tab=k;S.emp=null;S.rev=null;window.scrollTo(0,0);render()}
 function vHome(){var d=S.data,a=alerts(),act=d.emps.filter(function(e){return !e.inactive}),ded=act.reduce(function(s,e){return s+(e.sum&&e.sum.ded||0)},0),
  h=homeGrid()+'<div class="tiles"><div class="tile"><b>'+act.length+'</b><span>موظف</span></div><div class="tile"><b>'+ded+'</b><span>أيام خصم الفترة</span></div>'+
- '<div class="tile'+(a.e.length?' alert':'')+'"><b>'+a.e.length+'</b><span>تصاريح موظفين قاربت تنتهي</span></div><div class="tile'+(a.c.length?' alert':'')+'"><b>'+a.c.length+'</b><span>تصاريح عربيات قاربت تنتهي</span></div></div>';
+ '<div class="tile'+(a.e.length?' alert':'')+'"><b>'+a.e.length+'</b><span>تصاريح موظفين قاربت تنتهي</span></div><div class="tile'+(a.c.length?' alert':'')+'"><b>'+a.c.length+'</b><span>تصاريح عربيات قاربت تنتهي</span></div></div><div class="cstrip">';
  if(pcLast())h+='<div class="card"><p class="note" style="margin:10px 14px">الفترة اتقفلت حتى '+dayDmy(pcLast().end)+' - الفترة الحالية من '+dayDmy(pcNext(pcLast().end))+' (مفتوحة)'+(pcLast().st==='pending'?' - لسه مستني الإكسل':'')+'</p></div>';
  h+=vDaily();
  var ix=idExp();if(ix.length){h+='<div class="card"><h2>بطاقات هوية قاربت تنتهي ('+ix.length+')</h2>';ix.forEach(function(x){h+='<div class="row" data-emp="'+x[1]+'"><div class="g"><div class="n">'+esc(x[0].name)+'</div><div class="s">'+esc(x[0].dept||'')+' - تنتهي '+dmy(x[0].card.exp)+'</div></div><span class="badge'+(x[2]<0?'':' amb')+'">'+idTxt(x[2])+'</span></div>'});h+='</div>'}
@@ -412,7 +412,7 @@ function vHome(){var d=S.data,a=alerts(),act=d.emps.filter(function(e){return !e
  if(!a.e.length&&!a.c.length)h+='<div class="empty">مفيش تصاريح قربت تنتهي</div>';
  a.e.forEach(function(x){h+='<div class="row" data-emp="'+d.emps.indexOf(x[0])+'"><div class="g"><div class="n">'+esc(x[0].name)+'</div><div class="s">ينتهي '+dmy(x[1].end)+'</div></div>'+pBadge(x[1])+'</div>'});
  a.c.forEach(function(x){h+='<div class="row"><div class="g"><div class="n">'+esc(x[0].plate)+'</div><div class="s">عربية - ينتهي '+dmy(x[1].end)+'</div></div>'+pBadge(x[1])+'</div>'});
- h+='</div>';if(d.emps.length>act.length)h+='<p class="note">في الأرشيف: '+(d.emps.length-act.length)+' (مش محسوبين هنا)</p>';if(d.demo)h+='<p class="note">بيانات تجريبية وهمية. من «المزيد» تقدر تستورد ملفك.</p>';
+ h+='</div></div>';if(d.emps.length>act.length)h+='<p class="note">في الأرشيف: '+(d.emps.length-act.length)+' (مش محسوبين هنا)</p>';if(d.demo)h+='<p class="note">بيانات تجريبية وهمية. من «المزيد» تقدر تستورد ملفك.</p>';
  return shell('شؤون العاملين',h)}
 function vEmps(){var q=S.q,d=S.data,h='<input type="search" id="q" placeholder="بحث بالاسم أو الكود" value="'+esc(q)+'"><div class="card" id="list">';
  h+=listEmps()+'</div>';return shell('الموظفين',h)}
