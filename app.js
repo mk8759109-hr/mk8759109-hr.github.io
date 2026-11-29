@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='10 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='11 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -48,7 +48,7 @@ function norm(s){return String(s==null?'':s).replace(/\s+/g,' ').trim()}
 function rowsOf(wb,name){var ws=wb.Sheets[name];if(!ws)return[];var rg=XLSX.utils.decode_range(ws['!ref']||'A1');rg.s.r=0;rg.s.c=0;return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true,range:rg})}
 function findCol(h,txt,from){for(var i=from||0;i<h.length;i++)if(h[i]!=null&&norm(h[i]).indexOf(txt)===0)return i;return -1}
 function importBook(buf){
- var wb=XLSX.read(buf,{type:'array',sheets:['لوحة التحكم','الملخص','المصفوفة','الرواتب','السيارات','بطاقات_الهوية','مسوغات_التعيين']});
+ var wb=XLSX.read(buf,{type:'array',sheets:['لوحة التحكم','القوة والمغادرون','الملخص','المصفوفة','الرواتب','السيارات','بطاقات_الهوية','مسوغات_التعيين']});
  var ctl=rowsOf(wb,'لوحة التحكم'),hr=-1,c0=-1;
  for(var i=0;i<12&&i<ctl.length;i++){var a=findCol(ctl[i],'الكود',9);if(a>=0&&findCol(ctl[i],'الاسم',9)>=0){hr=i;c0=a;break}}
  if(hr<0)throw new Error('ورقة لوحة التحكم مش بالشكل المتوقع');
@@ -79,7 +79,10 @@ function importBook(buf){
  for(i=0;i<Math.min(12,ck.length);i++){var a2=findCol(ck[i],'صورة البطاقة');if(a2>=0&&findCol(ck[i],'الاسم')>=0){kh=i;k0=a2;break}}
  if(kh>=0){var k1=findCol(ck[kh],'عدد المستلم',k0);if(k1<0)k1=k0+12;for(var q2=k0;q2<k1;q2++)docNames.push(norm(ck[kh][q2]));
   for(i=0;i<emps.length;i++){var kx=ck[kh+1+i]||[];emps[i].ck=docNames.map(function(_,q3){var v=norm(kx[k0+q3]);return q3===0?(emps[i].card?'✓':''):(v.indexOf('✓')===0?v:'')})}}
- return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars,docNames:docNames,hasCards:ch2>=0,warn:warn}}
+ var reg=false;try{var lr=rowsOf(wb,'القوة والمغادرون'),st=-1;for(var q=0;q<lr.length;q++){if(norm(lr[q][0]).indexOf('سجل تركوا العمل')>=0){st=q;break}}
+  if(st>=0){reg=true;var tdy=today(),byc={};emps.forEach(function(e){if(/^\d+$/.test(e.code))byc[String(Number(e.code))]=e});
+   for(var q2=st+2;q2<lr.length;q2++){var cd=norm(lr[q2][0]);if(!cd||!/^\d+$/.test(cd))break;var em=byc[String(Number(cd))],dt=ser(lr[q2][2]);if(!em||dt==null||dt>tdy)continue;em.inactive=true;em.inactiveAt=dt;em.reason=/استقال/.test(norm(lr[q2][3]))?'res':'term'}}}catch(x){reg=false}
+ return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars,docNames:docNames,hasCards:ch2>=0,warn:warn,reg:reg}}
 /* demo data (invented) */
 function demo(){
  var N=['أحمد سامي','محمود حسن','سارة علي','خالد يوسف','منى إبراهيم','ياسر فاروق','هدى مصطفى','عمر طارق','نادية كمال','كريم رضا','إيمان سعيد','طه عادل'],
@@ -278,8 +281,11 @@ function vReview(){var R=S.rev,emps=S.data.emps,tot=0,ok=0,chk=0,bad=0,seen={},d
 function cell(o){return'حضور '+o.pres+' - غياب '+nabs(o)+' - إجازة '+nlv(o)+' - راحة '+nrest(o)}
 function vDaily(){var d=S.data,days=d.days||{},ks=Object.keys(days).sort().reverse(),h='<div class="card"><h2>ملخص الحضور اليومي</h2>';
  if(!ks.length)return h+'<div class="empty">مفيش أيام متسجلة</div><div style="padding:8px 14px"><button class="btn" data-a="dayadd">إدخال حضور يوم</button></div></div>';
- var sel=S.hday&&days[S.hday]?S.hday:ks[0],g=dayAgg(days[sel]),A=g.A;
- h+='<div style="padding:8px 14px"><select id="dsel">'+ks.map(function(k){return'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+dayDmy(k)+'</option>'}).join('')+'</select></div></div>';
+ var want=S.hday&&/^\d{4}-\d{2}-\d{2}$/.test(S.hday)?S.hday:ks[0];
+ var inp='<div style="padding:8px 14px"><input type="date" id="dsel" value="'+want+'" style="width:100%;font-size:18px;padding:10px;box-sizing:border-box"><p class="note" style="margin:6px 0 0">اكتب أو اختار التاريخ - الأيام المسجلة من '+dayDmy(ks[ks.length-1])+' لـ '+dayDmy(ks[0])+'</p></div></div>';
+ if(!days[want])return h+inp+'<div class="card"><div class="empty">مفيش حضور متسجل ليوم '+dayDmy(want)+'</div></div><div style="padding:0 0 8px"><button class="btn" data-a="dayadd">إدخال حضور يوم</button></div>';
+ var sel=want,g=dayAgg(days[sel]),A=g.A;
+ h+=inp;
  h+='<div class="tiles"><div class="tile"><b>'+A.pres+'</b><span>حضور</span></div><div class="tile'+(nabs(A)?' alert':'')+'"><b>'+nabs(A)+'</b><span>غياب</span></div><div class="tile"><b>'+nlv(A)+'</b><span>إجازات</span></div><div class="tile"><b>'+nrest(A)+'</b><span>راحات</span></div></div>';
  h+='<div class="card"><h2>تفصيل '+dayDmy(sel)+'</h2>'+kv('غياب بدون إذن',A.abs)+kv('غياب بإذن',A.absx)+kv('إجازة',A.lv)+kv('إجازة بدل',A.lvb)+kv('إجازة بيات',A.lvy)+kv('إجازة جواز',A.lvj)+kv('راحة',A.rest)+kv('راحة مبيت',A.restn)+kv('إجمالي المسجلين',A.tot)+'</div>';
  h+='<div class="card"><h2>الأقسام</h2>'+g.order.map(function(k){return'<div class="row"><div class="g"><div class="n">'+esc(k)+'</div><div class="s">'+cell(g.D[k])+'</div></div></div>'}).join('')+'</div>';
@@ -346,7 +352,7 @@ async function keepPrev(){if(S.data&&S.pass){try{localStorage.setItem(PKEY,JSON.
 function prevInfo(){try{var o=JSON.parse(localStorage.getItem(PKEY)||'null');return o&&o.at?o:null}catch(x){return null}}
 async function applyImport(buf){var old=S.data,nd=importBook(buf),imgs={},inote='';
  try{imgs=await cardImages(buf)}catch(x){inote=x.message==='nods'?'المتصفح مش بيدعم قراءة صور البطاقات':'تعذر قراءة صور البطاقات'}
- if(old&&old.emps){var m={};old.emps.forEach(function(o){m[o.code+'|'+o.name]=o});nd.dsalt=old.dsalt;if(old.days)nd.days=old.days;if(old.fp)nd.fp=old.fp;nd.emps.forEach(function(e){var o=m[e.code+'|'+e.name];if(!o)return;if(o.docs)e.docs=o.docs;if(o.cimg)e.cimg=o.cimg;if(o.inactive){e.inactive=true;if(o.inactiveAt!=null)e.inactiveAt=o.inactiveAt;if(o.reason)e.reason=o.reason}});if(!nd.dsalt)delete nd.dsalt}
+ if(old&&old.emps){var m={};old.emps.forEach(function(o){m[o.code+'|'+o.name]=o});nd.dsalt=old.dsalt;if(old.days)nd.days=old.days;if(old.fp)nd.fp=old.fp;nd.emps.forEach(function(e){var o=m[e.code+'|'+e.name];if(!o)return;if(o.docs)e.docs=o.docs;if(o.cimg)e.cimg=o.cimg;if(o.inactive&&!nd.reg){e.inactive=true;if(o.inactiveAt!=null)e.inactiveAt=o.inactiveAt;if(o.reason)e.reason=o.reason}});if(!nd.dsalt)delete nd.dsalt}
  for(var bi in imgs){var ee2=nd.emps[+bi];if(!ee2)continue;var old2=ee2.cimg;ee2.cimg={};for(var sd in imgs[bi]){var nid2=rid();await dput(nid2,await encDoc(imgs[bi][sd]));ee2.cimg[sd]=nid2;if(old2&&old2[sd])await ddel(old2[sd])}}
  nd.imgNote=inote;await keepPrev();S.data=nd;await save();return nd}
 async function importShared(){S.share=false;try{history.replaceState(null,'',location.pathname)}catch(x){}
