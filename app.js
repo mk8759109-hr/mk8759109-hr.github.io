@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='44 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='45 - 2026-11-29',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -48,7 +48,7 @@ function norm(s){return String(s==null?'':s).replace(/\s+/g,' ').trim()}
 function rowsOf(wb,name){var ws=wb.Sheets[name];if(!ws)return[];var rg=XLSX.utils.decode_range(ws['!ref']||'A1');rg.s.r=0;rg.s.c=0;return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true,range:rg})}
 function findCol(h,txt,from){for(var i=from||0;i<h.length;i++)if(h[i]!=null&&norm(h[i]).indexOf(txt)===0)return i;return -1}
 function importBook(buf){
- var wb=XLSX.read(buf,{type:'array',sheets:['لوحة التحكم','القوة والمغادرون','السلف','الجزاءات','التأمينات','الملخص','المصفوفة','الرواتب','السيارات','غير مدرجين بالكشف','إضافي القوة','بطاقات_الهوية','مسوغات_التعيين','حضور_الأقسام_اليومي']});
+ var wb=XLSX.read(buf,{type:'array',sheets:['لوحة التحكم','القوة والمغادرون','السلف','الجزاءات','التأمينات','الملخص','المصفوفة','الرواتب','السيارات','غير مدرجين بالكشف','إضافي القوة','أرشيف_موظفين_سابقين','بطاقات_الهوية','مسوغات_التعيين','حضور_الأقسام_اليومي']});
  var ctl=rowsOf(wb,'لوحة التحكم'),hr=-1,c0=-1;
  for(var i=0;i<12&&i<ctl.length;i++){var a=findCol(ctl[i],'الكود',9);if(a>=0&&findCol(ctl[i],'الاسم',9)>=0){hr=i;c0=a;break}}
  if(hr<0)throw new Error('ورقة لوحة التحكم مش بالشكل المتوقع');
@@ -79,6 +79,9 @@ function importBook(buf){
  if(ch2>=0){for(i=0;i<emps.length;i++){var cx2=cd[ch2+1+i];if(!cx2)continue;var cn=norm(cx2[CC.nm]);if(CC.bn>=0){var bn=norm(cx2[CC.bn]);if(bn&&bn!==emps[i].name)warn.push('صف '+(i+1)+': الاسم في ورقة البطاقات مختلف عن الكشف')}
   if(!cn)continue;var ex=ser(cx2[CC.exp]),nid=norm(cx2[CC.nid]);ncard++;
   emps[i].card={nm:cn,nid:nid,birth:ser(cx2[CC.birth]),gen:norm(cx2[CC.gen]),addr:norm(cx2[CC.addr]),job:norm(cx2[CC.job]),no:norm(cx2[CC.no]),iss:norm(cx2[CC.iss]),exp:ex,note:norm(cx2[CC.note])}}}
+ try{var ar=rowsOf(wb,'أرشيف_موظفين_سابقين'),ah=ar[0]||[],A={nm:findCol(ah,'الاسم كما'),job:findCol(ah,'الوظيفة'),nid:findCol(ah,'الرقم القومي'),birth:findCol(ah,'تاريخ الميلاد'),no:findCol(ah,'رقم البطاقة'),exp:findCol(ah,'تاريخ انتهاء'),addr:findCol(ah,'العنوان'),note:findCol(ah,'ملاحظات')},seenN={};emps.forEach(function(e0){if(e0.nid)seenN[e0.nid]=1;if(e0.card&&e0.card.nid)seenN[e0.card.nid]=1});
+  if(A.nm>=0)for(i=1;i<ar.length;i++){var ax=ar[i],an=norm(ax[A.nm]);if(!an)continue;var anid=A.nid>=0?norm(ax[A.nid]):'';if(anid&&seenN[anid])continue;if(anid)seenN[anid]=1;var aj=A.job>=0?norm(ax[A.job]):'';
+   emps.push({code:'',name:an,dept:'',job:aj,hire:null,nid:anid,phone:'',pst:null,pdays:80,inactive:true,inactiveAt:null,reason:'',arch:true,card:{nm:an,nid:anid,birth:A.birth>=0?ser(ax[A.birth]):null,gen:'',addr:A.addr>=0?norm(ax[A.addr]):'',job:aj,no:A.no>=0?norm(ax[A.no]):'',iss:'',exp:A.exp>=0?ser(ax[A.exp]):null,note:A.note>=0?norm(ax[A.note]):''}})}}catch(x){}
  var ck=rowsOf(wb,'مسوغات_التعيين'),kh=-1,k0=-1,docNames=[];
  for(i=0;i<Math.min(12,ck.length);i++){var a2=findCol(ck[i],'صورة البطاقة');if(a2>=0&&findCol(ck[i],'الاسم')>=0){kh=i;k0=a2;break}}
  if(kh>=0){var k1=findCol(ck[kh],'عدد المستلم',k0);if(k1<0)k1=k0+12;for(var q2=k0;q2<k1;q2++)docNames.push(norm(ck[kh][q2]));
@@ -476,8 +479,11 @@ function avSheet(){var e=S.data.emps[S.emp],ov=document.createElement('div');ov.
  ov.querySelector('#avg').onclick=function(){var f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=async function(){var fl=f.files[0];if(!fl)return;try{var u0=await new Promise(function(r,j){var fr=new FileReader();fr.onload=function(){r(fr.result)};fr.onerror=j;fr.readAsDataURL(fl)});await setPhoto(e,await toSq(u0,false));cl()}catch(x){alert('تعذر قراءة الصورة')}};f.click()};
  var k=ov.querySelector('#avk');if(k)k.onclick=async function(){try{var tx=await dget(e.cimg.f);var u=await toSq(await decDoc(tx),true),p=ov.querySelector('#avp');p.style.display='block';p.innerHTML='<img src="'+u+'" style="width:140px;height:140px;border-radius:50%;object-fit:cover"><div style="margin:6px 0"><button class="btn" id="avok">استخدم الصورة دي</button></div>';p.querySelector('#avok').onclick=async function(){await setPhoto(e,u);cl()}}catch(x){alert('الصورة محتاجة تحديث من Drive (المزيد > تحديث من Drive الآن)')}};
  var d=ov.querySelector('#avd');if(d)d.onclick=async function(){if(e.photo)await ddel(e.photo);delete e.photo;await save();cl();render()}}
-function vArch(){var h='<div class="card"><h2>الأرشيف (موظفين غير نشطين)</h2>',n=0;S.data.emps.forEach(function(e,i){if(!e.inactive)return;n++;h+='<div class="row" data-emp="'+i+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">'+esc(e.job)+(e.dept?' - '+esc(e.dept):'')+(e.reason?' - '+(e.reason==='res'?'استقالة':'استغناء'):'')+(e.inactiveAt?' - '+dmy(e.inactiveAt):'')+'</div></div><span class="badge">عرض</span></div>'});
- if(!n)h+='<div class="empty">الأرشيف فاضي</div>';return shell('الأرشيف',h+'</div>','x')}
+function vArch(){var G={},ord=[],n=0;S.data.emps.forEach(function(e,i){if(!e.inactive)return;n++;var k=(e.job||'').replace(/\s*\(.*?\)\s*/g,' ').trim()||'بدون وظيفة';if(!G[k]){G[k]=[];ord.push(k)}G[k].push([e,i])});
+ ord.sort(function(x,y){return G[y].length-G[x].length||(x<y?-1:1)});
+ var h='<div class="card"><h2>الأرشيف (موظفين غير نشطين): '+n+'</h2>'+ord.map(function(k){return kv(esc(k),G[k].length)}).join('')+'</div>';
+ ord.forEach(function(k){h+='<div class="card"><h2>'+esc(k)+' ('+G[k].length+')</h2>'+G[k].map(function(x){var e=x[0];return'<div class="row" data-emp="'+x[1]+'"><div class="g"><div class="n">'+esc(e.name)+'</div><div class="s">'+esc(e.code||'بدون كود')+(e.dept?' - '+esc(e.dept):'')+(e.reason?' - '+(e.reason==='res'?'استقالة':'استغناء'):'')+(e.inactiveAt?' - '+dmy(e.inactiveAt):'')+'</div></div><span class="badge">عرض</span></div>'}).join('')+'</div>'});
+ if(!n)h='<div class="card"><div class="empty">الأرشيف فاضي</div></div>';return shell('الأرشيف',h,'x')}
 function nTok(x){return norm(x).replace(/^م\s+/,'').split(/\s+/).filter(function(w){return w.length>1})}
 function extCars(x){var nt=norm(x.name).split(/\s+/);return(S.data.cars||[]).filter(function(c){var u=nTok(c.use);return u.length>=2&&u.every(function(w){return nt.indexOf(w)>=0})})}
 function vExt(){var L=S.data.ext||[],h='';if(S.xi!=null&&L[S.xi]){var x=L[S.xi],p=x.pst!=null?permit(x.pst,x.pdays):null,cs=extCars(x);h+='<button class="back" data-a="xlist">‹ رجوع للقائمة</button><div class="card"><h2>'+esc(x.name)+'</h2>'+kv('الوظيفة',x.job)+kv('الرقم القومي',x.nid)+kv('تاريخ الميلاد',dmy(x.birth))+kv('محل الميلاد',x.bplace)+kv('العنوان',x.addr)+kv('المؤهل',x.qual)+kv('التليفون',x.phone)+kv('جهة التردد',x.freq)+kv('رقم البوابة',x.gate)+(x.note?kv('ملاحظات',x.note):'')+'</div>';
