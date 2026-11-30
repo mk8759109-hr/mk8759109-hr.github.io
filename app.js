@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='76 - 2026-11-30',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='77 - 2026-11-30',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -97,7 +97,7 @@ function importBook(buf){
  var ck=rowsOf(wb,'مسوغات_التعيين'),kh=-1,k0=-1,docNames=[];
  for(i=0;i<Math.min(12,ck.length);i++){var a2=findCol(ck[i],'صورة البطاقة');if(a2>=0&&findCol(ck[i],'الاسم')>=0){kh=i;k0=a2;break}}
  if(kh>=0){var k1=findCol(ck[kh],'عدد المستلم',k0);if(k1<0)k1=k0+12;for(var q2=k0;q2<k1;q2++)docNames.push(norm(ck[kh][q2]));
-  for(i=0;i<emps.length;i++){var kx=ck[kh+1+i]||[];emps[i].ck=docNames.map(function(_,q3){var v=norm(kx[k0+q3]);return q3===0?(emps[i].card?'✓':''):(v.indexOf('✓')===0?v:'')})}}
+  for(i=0;i<emps.length;i++){var kx=ck[kh+1+i]||[];emps[i].ck=docNames.map(function(_,q3){var v=norm(kx[k0+q3]);if(q3===0)return emps[i].card?'✓':'';if(v.indexOf('✓')===0)return v;var dn=docNames[q3]||'';if((dn.indexOf('الرخصة الشخصية')>=0||dn.indexOf('رخصة القيادة')>=0)&&emps[i].dl&&(emps[i].dl.f||emps[i].dl.b))return'✓ (من رخصة القيادة المربوطة)';return''})}}
  var reg=false;try{var lr=rowsOf(wb,'القوة والمغادرون'),st=-1;for(var q=0;q<lr.length;q++){if(norm(lr[q][0]).indexOf('سجل تركوا العمل')>=0){st=q;break}}
   if(st>=0){reg=true;var tdy=today(),byc={};emps.forEach(function(e){if(/^\d+$/.test(e.code))byc[String(Number(e.code))]=e});
    for(var q2=st+2;q2<lr.length;q2++){var cd=norm(lr[q2][0]);if(!cd||!/^\d+$/.test(cd))break;var em=byc[String(Number(cd))],dt=ser(lr[q2][2]);if(!em||dt==null||dt>tdy)continue;em.inactive=true;em.inactiveAt=dt;em.reason=/استقال/.test(norm(lr[q2][3]))?'res':'term'}}}catch(x){reg=false}
