@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='84 - 2026-11-30',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='85 - 2026-11-30',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -166,16 +166,28 @@ function parseReport(text){var ds=[],cur=null,skip=[],lines=String(text).split(/
   var nm2=cleanName(body.slice(0,m3.index)+' '+body.slice(m3.index+m3[0].length));
   if(!cur)dept('');cur.rows.push({raw:L.trim(),name:nm2,st:stKey(m3[0]),inc:true})});
  return{depts:ds,skip:skip}}
-function matchEmp(name,dept){var emps=S.data.emps,nt=toks(name);if(!nt.length)return{k:null,how:'none'};var pre=[],lo=[],part=[];
+function matchEmp(name,dept){var emps=S.data.emps,nt=toks(name);if(!nt.length)return{k:null,how:'none'};
+ var kd=knownDepts(),hasD=!!dept&&dept!=='بدون قسم'&&kd.indexOf(dept)>=0;
+ var inD=function(i){return canonDept(emps[i].dept||'')===dept};
+ var pre=[],lo=[],part=[];
  emps.forEach(function(e,i){var et=toks(e.name);if(!et.length)return;
   if(nt.length>=2&&nt.length<=et.length&&nt.every(function(w,x){return et[x]===w}))pre.push(i);
   else if(nt.length>=2&&et.length>=2&&et[0]===nt[0]&&et[et.length-1]===nt[nt.length-1])lo.push(i);
   else if(nt.every(function(w){return et.indexOf(w)>=0}))part.push(i)});
- function pick(l){if(l.length===1)return l[0];var sd=l.filter(function(i){return canonDept(emps[i].dept||'')===dept});if(sd.length===1)return sd[0];var ac=l.filter(function(i){return !emps[i].inactive});if(ac.length===1)return ac[0];return -1}
- if(pre.length){var i1=pick(pre);return i1>=0?{k:i1,how:'ok'}:{k:null,how:'amb',cand:pre}}
- if(lo.length){var i2=pick(lo);return i2>=0?{k:i2,how:'chk'}:{k:null,how:'amb',cand:lo}}
+ function pick(l,how){
+  if(hasD){var sd=l.filter(inD);
+   if(sd.length===1)return{k:sd[0],how:how};
+   if(sd.length>1)return{k:null,how:'amb',cand:sd,dept:dept};
+   return{k:null,how:'dept',cand:l,dept:dept}}
+  if(l.length===1)return{k:l[0],how:how};
+  var ac=l.filter(function(i){return !emps[i].inactive});
+  if(ac.length===1)return{k:ac[0],how:'chk'};
+  return{k:null,how:'amb',cand:l}}
+ if(pre.length)return pick(pre,'ok');
+ if(lo.length)return pick(lo,'chk');
  if(part.length)return{k:null,how:'amb',cand:part};
  return{k:null,how:'none'}}
+
 function ekey(e){return e.code+'|'+e.name}
 function dayAgg(day){var A={pres:0,abs:0,absx:0,lv:0,lvb:0,lvj:0,rest:0,restn:0,tot:0},D={},order=[];
  (day.recs||[]).forEach(function(r){if(r.s==='lvy')r.s='restn';A[r.s]++;A.tot++;var d=r.d||'بدون قسم';if(!D[d]){D[d]={pres:0,abs:0,absx:0,lv:0,lvb:0,lvj:0,rest:0,restn:0};order.push(d)}D[d][r.s]++});return{A:A,D:D,order:order}}
@@ -358,15 +370,15 @@ function alerts(){var a={e:[],c:[]};S.data.emps.forEach(function(e){if(e.inactiv
 function opts(sel){return STO.map(function(k){return'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+ST[k]+'</option>'}).join('')}
 function vDay(){if(S.rev)return vReview();
  return shell('إدخال حضور يوم','<div class="card"><h2>الصق تقرير الحضور</h2><div style="padding:8px 14px"><p class="note">الصق رسايل الأقسام كلها زي ما وصلتلك. هتتحلل وتتراجع قبل الحفظ.</p><label class="note">تاريخ اليوم</label><input type="date" id="ddate" value="'+esc(S.ddate||iso(today()-86400000))+'"><textarea id="dtx" rows="12" placeholder="الصق هنا">'+esc(S.dtext||'')+'</textarea><div class="err" id="derr"></div><button class="btn" data-a="parse">تحليل ومراجعة</button></div></div>','x')}
-function vReview(){var R=S.rev,emps=S.data.emps,tot=0,ok=0,chk=0,bad=0,seen={},dup=0,h='';
- R.depts.forEach(function(d){d.rows.forEach(function(w){if(!w.inc)return;tot++;if(w.k!=null){if(w.how==='chk')chk++;else ok++;if(seen[w.k])dup++;seen[w.k]=1}else bad++})});
- h+='<div class="card"><h2>'+dayDmy(R.date)+'</h2><div class="kv"><span>سطور مختارة</span><b>'+tot+'</b></div><div class="kv"><span>مربوطة تمام</span><b>'+ok+'</b></div><div class="kv"><span>تقريبية (راجعها)</span><b>'+chk+'</b></div><div class="kv"><span>غير مربوطة</span><b>'+bad+'</b></div>'+(dup?'<div class="kv"><span>اسم مكرر</span><b>'+dup+'</b></div>':'')+(R.exists?'<p class="note" style="margin:8px 14px">فيه بيانات محفوظة لليوم ده، الحفظ هيستبدلها.</p>':'')+'</div>';
+function vReview(){var R=S.rev,emps=S.data.emps,tot=0,ok=0,chk=0,bad=0,dq=0,seen={},dup=0,h='';
+ R.depts.forEach(function(d){d.rows.forEach(function(w){if(!w.inc)return;tot++;if(w.k!=null){if(w.how==='chk')chk++;else ok++;if(seen[w.k])dup++;seen[w.k]=1}else{bad++;if(w.how==='dept')dq++}})});
+ h+='<div class="card"><h2>'+dayDmy(R.date)+'</h2><div class="kv"><span>سطور مختارة</span><b>'+tot+'</b></div><div class="kv"><span>مربوطة تمام</span><b>'+ok+'</b></div><div class="kv"><span>تقريبية (راجعها)</span><b>'+chk+'</b></div><div class="kv"><span>غير مربوطة</span><b>'+bad+'</b></div>'+(dq?'<div class="kv"><span>اسم موجود بس في قسم تاني - محتاج تأكيدك</span><b>'+dq+'</b></div>':'')+(dup?'<div class="kv"><span>اسم مكرر</span><b>'+dup+'</b></div>':'')+(R.exists?'<p class="note" style="margin:8px 14px">فيه بيانات محفوظة لليوم ده، الحفظ هيستبدلها.</p>':'')+'</div>';
  R.depts.forEach(function(d,di){h+='<div class="card"><div style="padding:10px 14px"><label class="note">القسم</label><input type="text" data-rv="dn" data-d="'+di+'" value="'+esc(d.name)+'"></div>';
   d.rows.forEach(function(w,ri){var e=w.k!=null?emps[w.k]:null,a=' data-d="'+di+'" data-r="'+ri+'"',lab='';
    if(e){lab='<div class="s">'+(w.how==='chk'?'<span class="badge amb">تقريبي</span> ':'')+esc(dnm(e))+(e.inactive?' <span class="badge red">مؤرشف</span>':'')+(canonDept(e.dept||'')!==d.name?' <span class="badge amb">قسمه: '+esc(e.dept||'-')+'</span>':'')+'</div>'}
    else{var cs=w.cand||[],o='<option value="">بدون ربط (حفظ بالاسم)</option>';cs.forEach(function(i){o+='<option value="'+i+'">'+esc(emps[i].name)+' - '+esc(emps[i].dept||'')+'</option>'});
     emps.forEach(function(x,i){if(cs.indexOf(i)<0)o+='<option value="'+i+'">'+esc(x.name)+' - '+esc(x.dept||'')+'</option>'});
-    lab='<div class="s"><span class="badge red">'+(w.how==='amb'?'أكتر من احتمال':'مش لاقيه')+'</span></div><select data-rv="lk"'+a+'>'+o+'</select>'}
+    lab='<div class="s"><span class="badge red">'+(w.how==='dept'?'مش في قسم الرسالة':w.how==='amb'?'أكتر من احتمال':'مش لاقيه')+'</span></div><select data-rv="lk"'+a+'>'+o+'</select>'}
    h+='<div class="rvr"><label class="rvn"><input type="checkbox" data-rv="inc"'+a+(w.inc?' checked':'')+'> <b>'+esc(w.name)+'</b>'+(w.mgr?' <span class="badge">مسؤول القسم</span>':'')+'</label>'+lab+'<select data-rv="st"'+a+'>'+opts(w.st)+'</select></div>'});
   h+='</div>'});
  var miss=emps.filter(function(e,i){return !e.inactive&&!seen[i]});
@@ -954,7 +966,7 @@ app.addEventListener('change',async function(e){var tg=e.target;if(tg.id==='dsel
  if(tg.id==='rto'){S.rp.to=tg.value;return}
  if(tg.id==='vsel'){var ev=S.data.emps[S.emp];if(tg.value)ev.veh=tg.value;else delete ev.veh;await save();return render()}
  if(tg.dataset&&tg.dataset.rv){var Rv2=S.rev,d2=Rv2.depts[+tg.dataset.d],w2=d2.rows[+tg.dataset.r],k2=tg.dataset.rv;
-  if(k2==='dn')d2.name=tg.value;else if(k2==='inc'){w2.inc=tg.checked}else if(k2==='st')w2.st=tg.value;else if(k2==='lk'){w2.k=tg.value===''?null:+tg.value;if(w2.k!=null)w2.how='chk'}
+  if(k2==='dn'){d2.name=tg.value;var dn2=canonDept(tg.value);d2.rows.forEach(function(w4){if(w4.k!=null)return;var mz=matchEmp(w4.name,dn2);w4.k=mz.k;w4.how=mz.how;w4.cand=mz.cand})}else if(k2==='inc'){w2.inc=tg.checked}else if(k2==='st')w2.st=tg.value;else if(k2==='lk'){w2.k=tg.value===''?null:+tg.value;if(w2.k!=null)w2.how='chk'}
   if(k2==='lk'||k2==='inc')render();return}
  if(e.target.id==='dcam'||e.target.id==='dgal'){var ee=S.data.emps[S.emp],fl=Array.prototype.slice.call(e.target.files),dm=document.getElementById('dmsg'),ok=0;ee.docs=ee.docs||[];
  for(var q=0;q<fl.length;q++){if(ee.docs.length>=12){dm.textContent='وصلت للحد الأقصى (12 صورة)';break}try{dm.textContent='جاري الحفظ '+(q+1)+'/'+fl.length;var du=await shrink(fl[q]),id=rid();await dput(id,await encDoc(du));ee.docs.push({id:id,at:today()});ok++}catch(x){dm.textContent='تعذر: '+x.message}}
