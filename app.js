@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='82 - 2026-11-30',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='83 - 2026-11-30',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -677,14 +677,14 @@ function pkItems(pp){var d=S.data,r={name:'',sub:'',cf:null,cb:null,df:null,db:n
 async function pkImg(ref){if(!ref)return{miss:1};if(ref.d){try{var tx=await dget(ref.d);if(!tx)throw 0;return{im:await decDoc(tx)}}catch(x){return{err:'الصورة مش متحملة على الموبايل (حدّث من Drive)'}}}
  var r=await licGet(ref.g);if(r.im)return{im:r.im};if(r.pdf)return{err:'الملف PDF: افتحه من زرار الموظف وطبعه لوحده'};return{err:r.err||'تعذر تحميل الصورة'}}
 function pkSlot(t,r){return'<div style="width:90mm;text-align:center;break-inside:avoid">'+(r&&r.im?'<img alt="" src="'+r.im+'" style="width:90mm;max-height:50mm;object-fit:contain;border:1px solid #bbb;display:block">':'<div style="width:90mm;height:48mm;box-sizing:border-box;border:2px dashed #c0392b;color:#c0392b;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700">ناقص<span style="font-weight:400;font-size:11px;margin-top:4px">'+esc(r&&r.err||'')+'</span></div>')+'<div style="font-size:11px;margin-top:2px">'+t+'</div></div>'}
-function pkRow(t1,r1,t2,r2){return'<div style="direction:ltr;display:flex;gap:6mm;justify-content:center;align-items:flex-start;break-inside:avoid;margin:0 0 2mm">'+pkSlot(t1,r1)+pkSlot(t2,r2)+'</div>'}
+function pkRow(t1,r1,t2,r2){return'<div style="direction:rtl;display:flex;gap:6mm;justify-content:center;align-items:flex-start;break-inside:avoid;margin:0 0 2mm">'+pkSlot(t1,r1)+pkSlot(t2,r2)+'</div>'}
 async function pkHtml(c,pp){var it=pp?pkItems(pp):{name:'مفيش صاحب مربوط بالعربية',sub:'',cf:null,cb:null,df:null,db:null},lf=c&&c.lf?{g:c.lf}:null,lb=c&&c.lb?{g:c.lb}:null;
  var R=[];var refs=[it.cf,it.cb,it.df,it.db,lf,lb];for(var i=0;i<refs.length;i++)R.push(await pkImg(refs[i]));
  var ok=function(r){return !!r.im},fail=0;R.forEach(function(r){if(r.err)fail++});
  var G=[['1','بطاقة الهوية',R[0],R[1],'وش','ضهر'],['2','رخصة القيادة الشخصية',R[2],R[3],'وش','ضهر'],['3','رخصة العربية',R[4],R[5],'وش','ضهر']],miss=[];
  var rows=G.map(function(g){var a=ok(g[2]),b=ok(g[3]),st=a&&b?'موجود':(!a&&!b?'ناقص':'ناقص ال'+(a?'ضهر':'وش'));if(st!=='موجود')miss.push(g[1]+(st==='ناقص'?'':' ('+st.replace('ناقص ','')+')'));
   return'<div style="break-inside:avoid"><div style="font-weight:700;font-size:13px;margin:2mm 0 1mm;'+(st==='موجود'?'':'color:#c0392b')+'">'+g[0]+') '+g[1]+' - '+st+'</div>'+pkRow(g[1]+' ('+g[4]+')',g[2],g[1]+' ('+g[5]+')',g[3])+'</div>'}).join('');
- return'<div style="break-inside:avoid;page-break-inside:avoid"><div style="font-size:18px;font-weight:700">ملف تجديد التصريح - '+esc(it.name)+'</div><div style="font-size:12px;margin:1mm 0">'+esc(it.sub)+(c?' - العربية '+esc(c.plate)+' '+esc(c.type||'')+' '+esc(c.color||''):'')+'</div>'
+ return'<div style="break-inside:avoid;page-break-inside:avoid;border:.8mm solid #000;box-sizing:border-box;padding:4mm 5mm;min-height:250mm"><div style="font-size:18px;font-weight:700">ملف تجديد التصريح - '+esc(it.name)+'</div><div style="font-size:12px;margin:1mm 0">'+esc(it.sub)+(c?' - العربية '+esc(c.plate)+' '+esc(c.type||'')+' '+esc(c.color||''):'')+'</div>'
  +(miss.length?'<div style="color:#c0392b;font-weight:700;font-size:13px">تنبيه: الملف مش كامل. الناقص: '+miss.join('، ')+'</div>':'<div style="color:#1e7e34;font-weight:700;font-size:13px">الملف كامل (كل المستندات موجودة)</div>')+(fail?'<div style="font-size:11px">'+fail+' صورة معروفة بس ما اتحمّلتش (النت أو تسجيل جوجل)</div>':'')+rows+'<div style="font-size:10px">طُبع في '+dmy(today())+'</div></div>'}
 var pkBusy=0;async function pkShow(kind,ix){if(pkBusy)return;pkBusy=1;try{await pkShow0(kind,ix)}finally{pkBusy=0}}
 async function pkShow0(kind,ix){var d=S.data,c=null,L=[];if(kind==='g'){(d.cars||[]).filter(function(x){return String(x.gate)===String(ix)}).forEach(function(c1){var ps1=pkPeople(c1);(ps1.length?ps1:[null]).forEach(function(p1){L.push([c1,p1])})});if(!L.length)return alert('مفيش عربيات على بوابة '+ix)}else if(kind==='c'){c=carOf(ix);if(!c)return;var ps=pkPeople(c);L=ps.length?ps.map(function(p){return[c,p]}):[[c,null]]}
