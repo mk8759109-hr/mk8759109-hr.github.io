@@ -110,3 +110,5 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;bottom:0;z-index:-1;
 .kvm:last-child{border-bottom:0}
 .kvm span{display:block;color:var(--mut);font-size:12px;margin-bottom:4px}
 .kvm div{line-height:1.75;font-weight:600;white-space:pre-wrap}
+.svi{font-size:12px;text-align:center;color:#2e7d32;padding:4px 8px;margin:0 0 4px}
+.svi.bad{color:#fff;background:#c62828;font-weight:bold;border-radius:6px}
