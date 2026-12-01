@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='92 - 2026-12-01',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='93 - 2026-12-01',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -303,7 +303,7 @@ function vIds(){var d=S.data,E=d.emps,N=E.length,names=d.docNames||[],f=S.idf||'
 var DKREQ=['صورة البطاقة','الجيش','المؤهل','الميلاد','كعب','الفيش','تأمينات'];
 function dkData(){var d=S.data,E=d.emps,nm=d.docNames||[],idx=[],lost=[];DKREQ.forEach(function(k){var q=-1;nm.forEach(function(n,j){if(q<0&&n.indexOf(k)>=0)q=j});if(q>=0)idx.push(q);else lost.push(k)});
  var full=[],miss=[];E.forEach(function(e,i){if(e.inactive||e.arch)return;var m=[];idx.forEach(function(q){var v=q===0?(e.card?'✓':''):((e.ck&&e.ck[q])||'');if(v.indexOf('✓')!==0)m.push(nm[q])});(m.length?miss:full).push({e:e,i:i,m:m})});
- var ar=0,lf=0;E.forEach(function(e){if(e.arch)ar++;else if(e.inactive)lf++});var sc='القوة الحالية فقط: '+(full.length+miss.length)+' موظف. مستبعد من التقرير: الأرشيف '+ar+'، مغادرين '+lf+'، القوة الإضافية '+(d.ext||[]).length;
+ var ar=0,lf=0;E.forEach(function(e){if(e.arch)ar++;else if(e.inactive)lf++});var sc='القوة الحالية '+(full.length+miss.length)+' من إجمالي '+(E.length-ar)+'، المستلم '+full.length+'، الناقص '+miss.length+'، القوة الإضافية ('+(d.ext||[]).length+') مستبعدة صراحة. مستبعد كمان: الأرشيف '+ar+' (من الإجمالي: مغادرين '+lf+')';
  return{full:full,miss:miss,idx:idx,names:idx.map(function(q){return nm[q]}),lost:lost,n:full.length+miss.length,sc:sc}}
 function dkHtml(){var s=dkData(),dt=new Date().toLocaleDateString('en-GB'),h='<div style="text-align:center;border-bottom:3px solid #1d3b63;padding-bottom:8px;margin-bottom:10px"><div style="font-size:22px;font-weight:800;color:#1d3b63;letter-spacing:2px">EMECO</div><h1 style="margin:2px 0">تقرير مسوغات التعيين</h1><div style="font-size:13px">بتاريخ '+dt+'</div></div>';
  h+='<p class="small">'+esc(s.sc)+'</p><p class="small">المسوغات المطلوبة: '+esc(s.names.join(' - '))+'</p><table><tbody><tr><td>مسوغاتهم كاملة</td><td style="text-align:center;width:90px"><b>'+s.full.length+'</b></td></tr><tr><td>مسوغاتهم ناقصة</td><td style="text-align:center"><b>'+s.miss.length+'</b></td></tr></tbody></table>';
