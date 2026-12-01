@@ -127,3 +127,13 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;bottom:0;z-index:-1;
 .hh{margin:6px 4px 8px;font-size:15px;color:var(--pri)}.hq{margin-top:0}
 .mm .row{padding:22px 16px}.mm .n{font-size:17px}.mm .s{margin-top:4px}.mm .badge{font-size:13px}
 nav.tabs button i{display:flex;justify-content:center;height:24px;align-items:center;font-style:normal}nav.tabs button svg{display:block}
+/* v97 grid */
+.gw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.gtb{border-collapse:separate;border-spacing:0;font-size:11px;min-width:100%}
+.gtb th,.gtb td{border-bottom:1px solid var(--line);border-inline-start:1px solid #f1e9d9;padding:0;text-align:center;height:26px}
+.gtb .gn{position:sticky;right:0;background:#fff;z-index:1;min-width:92px;max-width:110px;padding:0 6px;text-align:right;font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-inline-end:2px solid var(--line)}
+.gtb .gh{min-width:22px;color:var(--mut);font-weight:600;padding:0 2px;background:#faf6ee}
+.gtb td.gc{min-width:22px;color:#fff;font-weight:700}
+.gtb td.gt{min-width:34px;font-weight:700;padding:0 4px;background:#faf6ee}
+.gtb td.gd{color:var(--red);background:var(--redbg)}
+.gk{display:inline-block;min-width:18px;text-align:center;color:#fff;border-radius:4px;padding:0 3px}
