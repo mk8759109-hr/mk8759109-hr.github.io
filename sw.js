@@ -1,4 +1,4 @@
-const C='hr-v116';
+const C='hr-v117';
 const F=['./','index.html','app.js','style.css','nsa-ar.woff2','nsa-lat.woff2','xlsx.mini.min.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(u=>fetch(u,{cache:'reload'}).then(r=>c.put(u,r))))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>/^hr-v/.test(x)&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
