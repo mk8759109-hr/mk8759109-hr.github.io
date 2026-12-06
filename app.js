@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='157 - 2026-12-06',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='158 - 2026-12-06',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -692,6 +692,10 @@ function secReport(EL,R,single,f,t,per,lab,tb){var d=S.data,sec=R.sec||SDEF,inR=
  var chosen=SECS.filter(function(x){return sec[x[0]]});if(!chosen.length)return null;
  var H=single?'<h1>تقرير موظف</h1><h2>'+esc(EL[0].name)+'</h2>':'<h1>'+(R.t==='dep'?'تقرير قسم: '+esc(R.dep):'تقرير كل الموظفين النشطين')+'</h1><h2>عدد الموظفين: '+EL.length+'</h2>';
  H+='<p>'+per+'</p><p class="small">الأجزاء: '+chosen.map(function(x){return x[1]}).join(' - ')+'</p>';
+ if(single){var e0=EL[0],k0=rotType(e0),r0=rotOf(e0);
+  var rty=k0==='مبيت'?'مبيت':k0==='متردد'?'متردد':'غير محدد';
+  var rsy=r0?(r0.on+' شغل / '+r0.off+' راحة'):(k0==='متردد'?'مفيش دورة مبيت':'محتاج بيانات');
+  H+='<h3>دورة المبيت</h3>'+tb([['النوع',rty],['نظام المبيت',rsy]],['البند','القيمة']);}
  chosen.forEach(function(x){var tp=x[0],T=[];
   if(single){T=rows(EL[0],tp);H+='<h3>'+x[1]+'</h3>';if(!T.length)H+='<p>لا يوجد</p>';else if(T.length===1&&(tp==='info'||tp==='att'||tp==='perm'))H+=tb(hd[tp].map(function(h,i){return[h,T[0][i]]}),['البند','القيمة']);else H+=tb(T,hd[tp]);if(tp==='pen')H+=memoDet(EL[0],inR)}
   else{EL.forEach(function(e){rows(e,tp).forEach(function(r){T.push([dnm(e)].concat(r))})});H+='<h3>'+x[1]+' ('+T.length+')</h3>';if(!T.length)H+='<p>لا يوجد</p>';else H+=tb(T,['الاسم'].concat(hd[tp]));if(tp==='pen')EL.forEach(function(e){H+=memoDet(e,inR,true)})}});
