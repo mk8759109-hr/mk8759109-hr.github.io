@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var VER='158 - 2026-12-06',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
+var VER='159 - 2026-12-09',PKEY='hr.prev.v1',KEY='hr.vault.v1',app=document.getElementById('app');
 var S={data:null,pass:null,tab:'home',emp:null,q:'',timer:null,flash:null,share:/[?&]shared=1/.test(location.search),ip:null,persist:null};
 var enc=new TextEncoder(),dec=new TextDecoder();
 function b64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
@@ -92,7 +92,7 @@ function parsePayrep(wb){try{var R=rowsOf(wb,'تقرير الرواتب'),D=rows
    for(i=dh+1;i<D.length;i++){var q=D[i]||[],dn=q[K.d]==null?'':norm(q[K.d]);if(!dn)continue;var o={d:dn,c:num(q[K.c]),b:num(q[K.b]),x:num(q[K.x]),n:num(q[K.n]),a:num(q[K.a])};if(/^الإجمالي/.test(dn)){dtot=o;break}deps.push(o)}}}
  return{title:title,warn:warn,rows:rows,tot:tot,deps:deps,dtot:dtot,at:Date.now()}}catch(e){return null}}
 function importBook(buf){
- var wb=XLSX.read(buf,{type:'array',sheets:['قوائم','لوحة التحكم','القوة والمغادرون','السلف','الجزاءات','التأمينات','الملخص','المصفوفة','الرواتب','السيارات','غير مدرجين بالكشف','إضافي القوة','أرشيف_موظفين_سابقين','بطاقات_الهوية','مسوغات_التعيين','حضور_الأقسام_اليومي','بصمة_يومي_كامل','سجل_إجازات_التطبيق','سجل_المذكرات','تقرير الرواتب','تقرير الأقسام']});
+ var wb=XLSX.read(buf,{type:'array',sheets:['قوائم','لوحة التحكم','القوة والمغادرون','السلف','الجزاءات','التأمينات','الملخص','المصفوفة','الرواتب','السيارات','غير مدرجين بالكشف','إضافي القوة','أرشيف_موظفين_سابقين','بطاقات_الهوية','مسوغات_التعيين','حضور_الأقسام_اليومي','بصمة_يومي_كامل','حضور_ديسمبر_مدمج','سجل_إجازات_التطبيق','سجل_المذكرات','تقرير الرواتب','تقرير الأقسام']});
  var ctl=rowsOf(wb,'لوحة التحكم'),hr=-1,c0=-1;
  for(var i=0;i<12&&i<ctl.length;i++){var a=findCol(ctl[i],'الكود',9);if(a>=0&&findCol(ctl[i],'الاسم',9)>=0){hr=i;c0=a;break}}
  if(hr<0)throw new Error('ورقة لوحة التحكم مش بالشكل المتوقع');
@@ -141,6 +141,13 @@ function importBook(buf){
   for(i=xh+1;i<xr.length;i++){var xx=xr[i],g=function(k){return XC[k]>=0&&xx[XC[k]]!=null?norm(xx[XC[k]]):''};if(!g('name'))continue;ext.push({name:g('name'),nid:g('nid'),birth:XC.birth>=0?ser(xx[XC.birth]):null,bplace:g('bplace'),addr:g('addr'),qual:g('qual'),job:g('job'),phone:g('phone'),freq:g('freq'),gate:g('gate'),note:g('note'),pst:XC.pst>=0?ser(xx[XC.pst]):null,pdays:XC.pdays>=0?(Number(xx[XC.pdays])||80):80,im:{cf:lkx(wb,xsn,i,XC.cf),cb:lkx(wb,xsn,i,XC.cb),lf:lkx(wb,xsn,i,XC.lf),lb:lkx(wb,xsn,i,XC.lb)}})}}}catch(xe){}
  var xdays={};try{var dr=rowsOf(wb,'حضور_الأقسام_اليومي');if(dr.length){var H0=dr[0],cD=findCol(H0,'التاريخ'),cP=findCol(H0,'القسم'),cN=findCol(H0,'الاسم (كما'),cS=findCol(H0,'الحالة'),cC=findCol(H0,'الكود'),ecm={};emps.forEach(function(e){if(/^\d+$/.test(e.code))ecm[String(Number(e.code))]=e});for(i=1;i<dr.length;i++){var rr=dr[i],dms=ser(rr[cD]);if(dms==null||cS<0)continue;var sk=stKey(n1(norm(rr[cS])))||(norm(rr[cS])?'oth':'');if(!sk)continue;var cdv=cC>=0?norm(rr[cC]):'',em3=/^\d+$/.test(cdv)?ecm[String(Number(cdv))]:null,dk3=iso(dms);(xdays[dk3]=xdays[dk3]||[]).push({n:norm(rr[cN]),d:norm(rr[cP]),s:sk,k:em3?ekey(em3):null,src:'x'})}}}catch(xe){}
  var xfp=null;try{var fr=rowsOf(wb,'بصمة_يومي_كامل');if(fr.length>1){var fc={},fmn=null,fmx=null;for(var fi=1;fi<fr.length;fi++){var q=fr[fi],cd=fpCode(q[0]);if(!cd||q[3]==null)continue;var tm=fpTime(q[3]);if(tm==null||!isFinite(tm))continue;var dk=iso(tm),vv=Number(q[9]);if(!(vv>0))vv=Number(q[8])||1;var o=fc[cd]||(fc[cd]={name:'',days:{}});if(q[1]&&!o.name)o.name=String(q[1]).trim();o.days[dk]=vv;var lt=fpTime(q[7]);if(lt!=null&&isFinite(lt)&&(!o.last||lt>o.last))o.last=lt;var f1=fpTime(q[6]);if(f1!=null&&isFinite(f1)&&lt!=null&&isFinite(lt))(o.ft||(o.ft={}))[dk]=new Date(f1).toISOString().slice(11,16)+'-'+new Date(lt).toISOString().slice(11,16);if(fmn===null||dk<fmn)fmn=dk;if(fmx===null||dk>fmx)fmx=dk}if(fmn)xfp={codes:fc,from:fmn,to:fmx,at:Date.now(),src:'x'}}}catch(fe){}
+
+ var xa2=null;try{var ar=rowsOf(wb,'حضور_ديسمبر_مدمج');if(ar.length>1){var AH=ar[0],AC={d:findCol(AH,'التاريخ'),k:findCol(AH,'الكود'),n:findCol(AH,'الاسم'),st:findCol(AH,'حالة البصمة'),su:findCol(AH,'حالة تقرير المشرف'),ac:findCol(AH,'الحالة المعتمدة'),src:findCol(AH,'المصدر'),no:findCol(AH,'ملاحظة')};
+  var ac2={},amn=null,amx=null;
+  for(var ai=1;ai<ar.length;ai++){var ax=ar[ai];if(!ax)continue;var dm2=ser(ax[AC.d]);if(dm2==null)continue;var kd2=fpCode(ax[AC.k]);if(!kd2)continue;var dk2=iso(dm2),o2=ac2[kd2]||(ac2[kd2]={name:'',d:{}});if(ax[AC.n]&&!o2.name)o2.name=norm(ax[AC.n]);
+   o2.d[dk2]={s:norm(ax[AC.src])||'-',st:norm(ax[AC.st]),su:norm(ax[AC.su]),ac:norm(ax[AC.ac]),no:norm(ax[AC.no])||''};if(amn===null||dk2<amn)amn=dk2;if(amx===null||dk2>amx)amx=dk2}
+  if(amn)xa2={codes:ac2,from:amn,to:amx,at:Date.now(),src:'x'}}}catch(ae){}
+
  var lvr=null;try{var lr0=rowsOf(wb,'سجل_إجازات_التطبيق');if(lr0.length>1){var lh=lr0[0],LC={ty:findCol(lh,'نوع الإجازة'),fr:findCol(lh,'من'),to:findCol(lh,'إلى'),st:findCol(lh,'الحالة'),cd:findCol(lh,'الكود المطابق'),cf:findCol(lh,'تعارض')};
   if(LC.ty>=0&&LC.fr>=0&&LC.to>=0&&LC.cd>=0){lvr={m:{},n:0,rej:0,un:0};var pd=function(v){var t=String(v==null?'':v).trim().replace(/\//g,'-'),m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);if(m)return m[1]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[3]).slice(-2);var u=ser(v);return u==null?null:iso(u)};
    for(var li=1;li<lr0.length;li++){var lq=lr0[li],lt=norm(lq[LC.ty]);if(!lt)continue;if(LC.st>=0&&norm(lq[LC.st]).indexOf('مرفوض')>=0){lvr.rej++;continue}var lc=norm(lq[LC.cd]);if(!lc){lvr.un++;continue}var a1=pd(lq[LC.fr]),b1=pd(lq[LC.to]);if(!a1||!b1)continue;if(/^\d+$/.test(lc))lc=String(Number(lc));(lvr.m[lc]=lvr.m[lc]||[]).push([a1,b1,lt,LC.cf>=0&&norm(lq[LC.cf])==='نعم'?1:0]);lvr.n++}}}}catch(x){lvr=null}
@@ -156,7 +163,7 @@ function importBook(buf){
      var mc2=g2('code'),mn2=g2('name');if(!mc2&&!mn2)continue;
      memos.push({no:g2('no'),date:mdate(MC.date>=0?mx2[MC.date]:null),code:mc2,nid:g2('nid'),name:mn2,to:g2('to'),subj:g2('subj'),idate:mdate(MC.idate>=0?mx2[MC.idate]:null),viol:g2('viol'),summ:g2('summ'),sign:g2('sign'),status:g2('status'),dec:g2('dec'),link:murl(i,MC.link),link2:murl(i,MC.note),note:(MC.note>=0&&mcell(i,MC.note)&&mcell(i,MC.note).f)?'':g2('note')})}}}
  }catch(xm){memos=[]}
- return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars,ext:ext,xdays:xdays,xwin:xwin,xfp:xfp,lvr:lvr,plabel:plabel,docNames:docNames,hasCards:ch2>=0,warn:warn,reg:reg,memos:memos,hasMemo:hasMemo,payrep:payrep}}
+ return{v:1,at:Date.now(),dates:dates,emps:emps,cars:cars,ext:ext,xdays:xdays,xwin:xwin,xfp:xfp,xa2:xa2,lvr:lvr,plabel:plabel,docNames:docNames,hasCards:ch2>=0,warn:warn,reg:reg,memos:memos,hasMemo:hasMemo,payrep:payrep}}
 /* daily attendance: parse + match */
 var ST={pres:'حضور',abs:'غياب بدون إذن',absx:'غياب بإذن',mis:'مأمورية خارجية',lv:'إجازة اعتيادي',lvb:'إجازة بدل سهر',lvj:'إجازة جواز',rest:'راحة',restn:'راحة مبيت'};
 var STO=['pres','absx','abs','lv','lvb','restn','rest','mis'];
@@ -268,6 +275,9 @@ function vFp(){var fp=S.data.fp,ms=fpMonths();
  h+='</div>';
  var un=[];Object.keys(fp.codes).forEach(function(cd){if(known[cd])return;var st=fpMonthStat(fp.codes[cd],m);if(st[1])un.push([cd,fp.codes[cd].name,st[1],st[0]])});
  if(un.length)h+='<div class="card"><h2>أكواد مش في الكشف ('+un.length+')</h2>'+un.map(function(u){return'<div class="kv"><span>'+esc(u[0])+(u[1]?' - '+esc(u[1]):'')+'</span><b>'+u[2]+' بصمة / '+u[3]+' يوم</b></div>'}).join('')+'</div>';
+ var a2d=S.data.att2;
+ if(a2d&&a2d.codes){var a2s=0,a2e={};Object.keys(a2d.codes).forEach(function(cd){Object.keys(a2d.codes[cd].d).forEach(function(k){if(a2d.codes[cd].d[k].s==='تقرير المشرف'){a2s++;a2e[cd]=1}})});
+  if(a2s)h+='<div class="card"><h2>حضور من تقرير المشرف</h2><div class="kv"><span>أيام مصدرها تقرير المشرف (مش بصمة)</span><b>'+a2s+' يوم</b></div><div class="kv"><span>عدد الموظفين</span><b>'+Object.keys(a2e).length+'</b></div><p class="note">من '+dayDmy(a2d.from)+' إلى '+dayDmy(a2d.to)+'. الأيام دي مش بصمة: مفيش فيها وقت دخول أو خروج. مصدر كل يوم مكتوب في تقرير الموظف.</p></div>'}
  h+='<div style="padding:8px 14px"><button class="btn sec" data-a="fpimp">استيراد ملف بصمة تاني</button><input type="file" id="f" hidden></div>';
  return shell('البصمة',h,'x')}
 var DAYAR=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
@@ -278,6 +288,15 @@ function vFpr(){var fp=S.data.fp,ms=fpMonths(),e=S.data.emps[S.fpr],m=fpMon(ms),
   rows+='<div class="fpd'+(v?'':(after?' af':(mi?' lvd':(lv?' lvd':(fr?' fri':' em')))))+(v%2?' od':'')+'"><span class="dd">'+lbl+'</span><span class="tt">'+(v?(ft?ft.replace('-',' - '):''):(after?'-':(mi?'مأمورية خارجية (حضور)':(lv?esc(lv[2]):(fr?'جمعة':'فاضي')))))+'</span><b>'+(v?v+' بصمة'+(v%2?' (فردي)':'')+(lv?' - فيه إجازة مسجلة: '+esc(lv[2]):''):(lv&&lv[3]?'تعارض مع المشرف':''))+'</b></div>'}
  var h='<div class="card"><div style="padding:8px 14px">'+fpSel(ms,m)+'</div>'+kv('الموظف',dnm(e))+kv('كود البصمة',e.code||'-')+kv('أيام فيها بصمة',n+' يوم')+kv('عدد البصمات الصالحة',t)+kv('أيام فاضية (من غير الجمعة)',String(emp-(function(){var f=0;for(var d=1;d<=nd;d++){var k=m+'-'+('0'+d).slice(-2);if(new Date(Date.UTC(y,mo-1,d)).getUTCDay()===5&&!(c&&c.days[k])&&k<=fp.to)f++}return f})()))+(S.data.lvr?kv('أيام فاضية فيها إجازة مسجلة',lvn):'')+kv('أيام بعدد بصمات فردي',odd)+kv('أول بصمة في الشهر',first||'-')+kv('آخر بصمة في الشهر',last||'-')+'</div>';
  h+='<div class="card"><h2>'+MNA[mo-1]+' '+y+' - يوم بيوم</h2>'+rows+'</div>';
+ var a2=S.data.att2,a2h='';
+ if(a2&&a2.codes&&e.code&&/^\d+$/.test(e.code)){var a2c=a2.codes[String(Number(e.code))];if(a2c){var ks=Object.keys(a2c.d).sort(),nS=0,nB=0,nN=0,rr='';
+  ks.forEach(function(k){var r=a2c.d[k],p=k.split('-'),dd=+p[2],mm=+p[1],wd=new Date(Date.UTC(+p[0],mm-1,dd)).getUTCDay(),lbl=('0'+dd).slice(-2)+'/'+('0'+mm).slice(-2)+' '+DAYAR[wd],nn=(r.no&&(r.no.indexOf('تعارض')>=0||r.no.indexOf('+')>=0))?'<small style="display:block;font-weight:400;color:#7a5b00">'+esc(r.no)+'</small>':'';
+   if(r.s==='تقرير المشرف'){nS++;rr+='<div class="fpd"><span class="dd">'+lbl+'</span><span class="tt">'+esc(r.su||r.ac||'')+nn+'</span><b>تقرير المشرف</b></div>'}
+   else if(r.s==='البصمة'){nB++;rr+='<div class="fpd"><span class="dd">'+lbl+'</span><span class="tt">'+esc(r.st||'')+nn+'</span><b>بصمة</b></div>'}
+   else{nN++;rr+='<div class="fpd af"><span class="dd">'+lbl+'</span><span class="tt">مفيش تسجيل'+nn+'</span><b>-</b></div>'}});
+  a2h='<div class="card"><h2>مصدر الحضور: من '+dayDmy(a2.from)+' إلى '+dayDmy(a2.to)+'</h2><p class="note">كل يوم مكتوب جنبه مصدره. أيام «تقرير المشرف» مش بصمة: مفيش فيها وقت دخول أو خروج. أيام «بصمة» جاية من ماكينة البصمة.</p>'+rr+'</div>'}}
+ if(a2h)h+=a2h;
+
  return shell('بصمة: '+dnm(e),h,'x')}
 
 /* ID cards: images from the workbook zip (on the phone only) */
@@ -1234,6 +1253,8 @@ async function applyImport(buf,go){var old=S.data,nd=importBook(buf),imgs={},ino
  if(old&&old.payrep&&!nd.payrep)nd.payrep=old.payrep;
  nd.days=nd.days||{};if(nd.xdays){Object.keys(nd.xdays).forEach(function(dk4){var xr4=nd.xdays[dk4],xk={};xr4.forEach(function(r){if(r.k)xk[r.k]=1});var dy=nd.days[dk4]||{recs:[],at:Date.now()};dy.recs=(dy.recs||[]).filter(function(r){return r.src!=='x'&&!(r.k&&xk[r.k])}).concat(xr4);nd.days[dk4]=dy});delete nd.xdays}
  if(nd.xfp){var xf=nd.xfp,of=nd.fp||{codes:{}},mc={};Object.keys(of.codes).forEach(function(cd){var dd={},f0=of.codes[cd].ft||{},f1={};Object.keys(of.codes[cd].days).forEach(function(k){if(k<xf.from||k>xf.to){dd[k]=of.codes[cd].days[k];if(f0[k])f1[k]=f0[k]}});mc[cd]={name:of.codes[cd].name,days:dd,ft:f1}});Object.keys(xf.codes).forEach(function(cd){var o=mc[cd]||(mc[cd]={name:'',days:{}});if(xf.codes[cd].name)o.name=xf.codes[cd].name;if(xf.codes[cd].last)o.last=xf.codes[cd].last;if(xf.codes[cd].ft){o.ft=o.ft||{};Object.keys(xf.codes[cd].ft).forEach(function(k){o.ft[k]=xf.codes[cd].ft[k]})}Object.keys(xf.codes[cd].days).forEach(function(k){o.days[k]=xf.codes[cd].days[k]})});var fa=null,fb=null;Object.keys(mc).forEach(function(cd){Object.keys(mc[cd].days).forEach(function(k){if(fa===null||k<fa)fa=k;if(fb===null||k>fb)fb=k})});nd.fp={codes:mc,from:fa,to:fb,at:Date.now()};delete nd.xfp}
+ if(nd.xa2){var xa=nd.xa2,oa=S.data.att2||{codes:{}},amc={};Object.keys(oa.codes||{}).forEach(function(cd){var dd={};Object.keys(oa.codes[cd].d).forEach(function(k){if(k<xa.from||k>xa.to)dd[k]=oa.codes[cd].d[k]});amc[cd]={name:oa.codes[cd].name,d:dd}});Object.keys(xa.codes).forEach(function(cd){var o=amc[cd]||(amc[cd]={name:'',d:{}});if(xa.codes[cd].name)o.name=xa.codes[cd].name;Object.keys(xa.codes[cd].d).forEach(function(k){o.d[k]=xa.codes[cd].d[k]})});var af=null,at2=null;Object.keys(amc).forEach(function(cd){Object.keys(amc[cd].d).forEach(function(k){if(af===null||k<af)af=k;if(at2===null||k>at2)at2=k})});nd.att2={codes:amc,from:af,to:at2,at:Date.now()};delete nd.xa2}
+
  await dkey();nd.dsalt=S.data.dsalt;
  for(var bi in imgs){var ee2=nd.emps[+bi];if(!ee2)continue;var old2=ee2.cimg;ee2.cimg={};for(var sd in imgs[bi]){var nid2=rid();await dput(nid2,await encDoc(imgs[bi][sd]));ee2.cimg[sd]=nid2;if(old2&&old2[sd])await ddel(old2[sd])}}
  nd.imgNote=inote;if(dfx)nd.lastDiff=dfx;else if(old&&old.lastDiff)nd.lastDiff=old.lastDiff;var pvD=old||S.data||{};nd.extAdd=pvD.extAdd||[];nd.extDel=pvD.extDel||[];migLvj(nd);await keepPrev();S.data=nd;await save();if(go&&dfx&&dfx.n){S.tab='mdiff';S.emp=null}return nd}
